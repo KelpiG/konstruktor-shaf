@@ -203,6 +203,8 @@ button.narrow{display:none}
 .panel.shut .fold::before{content:"▸"}
 .panel.shut>.pb{display:none}
 @media print{.panel.shut>.pb{display:block}.fold{padding:4px 0;min-height:0}.fold::before{display:none}}
+.floor{fill:none;stroke:var(--pencil);stroke-width:5}
+.knob{fill:var(--ink);pointer-events:none}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -1002,6 +1004,19 @@ function applyTemplate(p,c,k,name){
   sec.shelves=x[2];sec.rods=noRods(p.type)?0:x[3];sec.z=x[5]?x[5].slice():null;sec.rz=null;sec.dr=x[4]||0;
  });
 }
+/* приклад для щойно вибраного типу: ширина, висота, набори секцій */
+var EXAMPLES={kupe:[1800,2400,["hang","shelves"]],hinged:[1200,2200,["hang","shelves"]],open:[1500,2100,["hall","shelves","hang"]],shelving:[800,2000,["shelves"]],komod:[800,850,[]]};
+function exampleProject(type){
+ var p=newProject(type),e=EXAMPLES[p.type];
+ p.size={W:e[0],H:e[1]};
+ if(e[2].length>1)resizeProject(p,1,e[2].length);
+ delete p.spare;
+ e[2].forEach(function(name,k){applyTemplate(p,0,k,name);});
+ /* двері-купе забирають частину глибини: щоб вішаки вміщались */
+ if(p.type==="kupe")p.depth=600;
+ if(p.type==="komod")p.base.kind="legs";
+ return p;
+}
 /* які набори пропонувати: у стелажа штанг немає */
 function templatesFor(type){return type==="komod"?[]:TEMPLATES.filter(function(x){return type!=="shelving"||!x[3];});}
 /* ---- Ручні зміни деталей, свої деталі, варіанти дверей ---- */
@@ -1459,6 +1474,8 @@ function topDoorRects(){
 }
 
 /* svg креслення спереду; full=false для маленької картинки в списку проєктів */
+/* ручка на кресленні: лише щоб було видно, що відчиняється */
+function knob(x,z,w,h,Y){return '<rect class="knob" x="'+(x-w/2)+'" y="'+(Y(z)-h/2)+'" width="'+w+'" height="'+h+'" rx="8"/>';}
 function frontSvg(full){
  var o=overall(),W=o.W,H=o.H,t=P.material.t,legs=R.legs,Y=function(z){return H-legs-z;},s="",c,k,j,n=R.carcasses.length;
  if(!(W>0&&H>0&&t>0))return "";
@@ -1476,7 +1493,7 @@ function frontSvg(full){
   for(k=0;k<cc.sections.length-1;k++)s+=rectZ(x0+lt+(k+1)*Ws+k*t,off+t,t,Hc-off-2*t,4,"p"+c+"_"+k,"",Y);
   for(k=0;k<cc.sections.length;k++){
    var sx=x0+lt+k*(Ws+t),sec=cc.sections[k];
-   for(j=0;j<sec.drawers;j++)s+=rectZ(sec.face.x,sec.face.z+j*sec.face.step,sec.face.w,sec.face.h,10,"dr"+c+"_"+k+"_"+j,"",Y);
+   for(j=0;j<sec.drawers;j++)s+=rectZ(sec.face.x,sec.face.z+j*sec.face.step,sec.face.w,sec.face.h,10,"dr"+c+"_"+k+"_"+j,"",Y)+knob(sec.face.x+sec.face.w/2,sec.face.z+(j+1)*sec.face.step-sec.face.step*0.3-sec.face.h*0.05,Math.min(160,sec.face.w/3),18,Y);
    if(sec.cover)s+=rectZ(sx+P.shelfClear/2,sec.cover-t,Ws-P.shelfClear,t,5,"cv"+c+"_"+k,"",Y);
    for(j=0;j<sec.z.length;j++)s+=rectZ(sx+P.shelfClear/2,sec.z[j]-t,Ws-P.shelfClear,t,5,"sh"+c+"_"+k+"_"+j,"",Y);
    for(j=0;j<sec.rodZ.length;j++)if(Ws>4)s+='<rect class="part p7" data-uid="r'+c+'_'+k+'_'+j+'" data-pos="7" x="'+(sx+2)+'" y="'+(Y(sec.rodZ[j])-14)+'" width="'+(Ws-4)+'" height="28"/>';
@@ -1510,6 +1527,7 @@ function frontSvg(full){
   if(!full){s+='<rect class="doorthin" x="'+d.x+'" y="'+Y(d.z+d.h)+'" width="'+Math.max(d.w,0)+'" height="'+Math.max(d.h,0)+'"/>';return;}
   s+=rectZ(d.x,d.z,d.w,d.h,6,d.uid,"door",Y)+badge(d.x+d.w/2,d.z+d.h*0.55,6,d.uid,Y);
   /* чашки петель: видно, з якого боку відчиняється */
+  if(d.side&&d.h>200)s+=knob(d.side==="l"?d.x+d.w-45:d.x+45,d.z+d.h/2,18,Math.min(160,d.h/3),Y);
   if(d.side&&d.h>200)s+='<g class="holes">'+hingePlaces(d.h).map(function(v){return '<circle class="cup" cx="'+(d.side==="l"?d.x+22.5:d.x+d.w-22.5)+'" cy="'+Y(d.z+v)+'" r="17.5"/>';}).join("")+'</g>';
  });
  if(!full)return '<svg viewBox="-30 -30 '+(W+60)+' '+(H+60)+'">'+s+'</svg>';
@@ -1519,7 +1537,10 @@ function frontSvg(full){
  var mx=330,my=330;
  s+=hd(0,W,-190,f(W),false)+vd(0,H,-110,f(H),false);
  if(R.height>0)s+=vd(Y(R.height),Y(0),W+110,f(R.height),true);
- return '<svg viewBox="'+(-mx)+' '+(-my)+' '+(W+2*mx)+' '+(H+2*my+40)+'" xmlns="http://www.w3.org/2000/svg">'+s+'</svg>';
+ /* спільний масштаб: комод поруч із шафою не розтягується на весь екран */
+ var vw=Math.max(W,1500),vh=Math.max(H,2000),left=(W-vw)/2-mx;
+ s='<path class="floor" d="M'+(left+40)+','+H+'H'+(left+vw+2*mx-40)+'"/>'+s;
+ return '<svg viewBox="'+left+' '+(H-vh-my)+' '+(vw+2*mx)+' '+(vh+2*my+40)+'" xmlns="http://www.w3.org/2000/svg">'+s+'</svg>';
 }
 function renderFront(){$("front").innerHTML=frontSvg(true);}
 
@@ -1646,7 +1667,9 @@ function renderIso(){
   /* верх світліший, бік темніший: так видно об'єм */
   s+='<g class="'+(b.cls==="leg"?"leg":"part p"+b.pos+(b.cls?" "+b.cls:""))+'" data-uid="'+b.uid+'" data-pos="'+b.pos+'">'+front+'/>'+top+'/>'+top+' class="lit"/>'+side+'/>'+side+' class="shade"/></g>';
  });
- $("iso").innerHTML=s?'<svg viewBox="'+(lo[0]-40)+' '+(lo[1]-40)+' '+(hi[0]-lo[0]+80)+' '+(hi[1]-lo[1]+80)+'" xmlns="http://www.w3.org/2000/svg">'+s+'</svg>':"";
+ /* не менше, ніж займала б шафа 1500×2000: малий виріб лишається малим, стоїть унизу */
+ var vw=Math.max(hi[0]-lo[0]+80,1800),vh=Math.max(hi[1]-lo[1]+80,2700);
+ $("iso").innerHTML=s?'<svg viewBox="'+Math.round((lo[0]+hi[0]-vw)/2)+' '+(hi[1]+40-vh)+' '+vw+' '+vh+'" xmlns="http://www.w3.org/2000/svg">'+s+'</svg>':"";
  var b=$("isoLeft"),r=$("isoRight");
  b.className=right?"":"on";r.className=right?"on":"";
 }
@@ -2120,9 +2143,15 @@ function openProject(p){
  $("sideBox").open=window.innerWidth>900;
  update();
 }
+/* усе, що людина могла змінити: за цим видно, чи проєкт ще недоторканий */
+function projectBody(p){
+ var c=JSON.parse(JSON.stringify(p));
+ delete c.id;delete c.name;delete c.updated;delete c.layout;delete c.spare;
+ return JSON.stringify(c);
+}
 function createProject(type){
  var p=newProject(type||"kupe");
- V.fresh=true;V.open=0;
+ V.fresh=true;V.freshBody=null;V.open=0;
  openProject(p);persist();
  return p;
 }
@@ -2131,14 +2160,20 @@ function createProject(type){
 function setValue(path,value){
  var m=P.carcasses[0].sections.length,n=P.carcasses.length;
  if(path==="name"){P.name=String(value).slice(0,80)||P.name;return;}
+ /* доки в новому проєкті нічого не міняли, вибір типу показує готовий приклад */
+ if(path==="type"&&V.fresh&&(V.freshBody===null||V.freshBody===projectBody(P))){
+  var ex=exampleProject(value);ex.id=P.id;
+  if(["Шафа","Стелаж","Відкрита шафа","Комод"].indexOf(P.name)<0)ex.name=P.name;
+  P=ex;layFor=null;V.freshBody=projectBody(P);
+  V.showDoors=P.type==="kupe"||P.type==="hinged";$("cDoors").checked=V.showDoors;
+  resetView();return;
+ }
  if(path==="nCar"){resizeProject(P,value,m);resetView();}
  else if(path==="mSec"){resizeProject(P,n,value);resetView();}
  else if(path==="back"){P.carcasses.forEach(function(c){c.back=!!value;});}
  else if(path==="type"){
   if(value===P.type)return;
-  /* щойно створений проєкт бере типові розміри нового типу */
-  if(V.fresh){var p=newProject(value);p.id=P.id;if(["Шафа","Стелаж","Відкрита шафа","Комод"].indexOf(P.name)<0)p.name=P.name;P=p;layFor=null;}
-  else{P.type=value;if(value==="shelving"){P.niche.on=false;P.base.notch.on=false;}}
+  P.type=value;if(value==="shelving"){P.niche.on=false;P.base.notch.on=false;}
   resetView();return;
  }
  else if(path==="doors.mode"){
