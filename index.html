@@ -220,6 +220,8 @@ button.narrow{display:none}
 .ghost{fill:var(--tape);fill-opacity:.45;stroke:var(--pencil);stroke-width:6;stroke-dasharray:24 14;pointer-events:none}
 #front .grab-wall{cursor:ew-resize;touch-action:none}
 #front .grab-edge{cursor:ns-resize}
+.grip{fill:var(--tape);stroke:var(--ink);stroke-width:4;pointer-events:none}
+#front .grab-size{cursor:ns-resize}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -1253,6 +1255,35 @@ function moveDrawer(p,r,from,to,z){
  end.dz=list;end.dr=list.length;
  return {ok:true,z:place};
 }
+var MIN_DRAWER=100,MAX_DRAWER=400;
+/* скільки шухляд стоїть стопкою на шухляді j (разом із нею) і яка в неї найбільша висота */
+function drawerRoom(p,r,at){
+ var cc=r.carcasses[at.c],s=cc.sections[at.k],l=s.dl,t=p.material.t,j=at.j,last=j;
+ if(p.type==="komod"){
+  var o=j+1<l.length?j+1:j-1;
+  return {last:j,max:o<0?l[j].h:l[j].h+l[o].h-MIN_FRONT,min:o<0?l[j].h:MIN_FRONT};
+ }
+ function between(a,b){return s.z.some(function(z){return z>a&&z-t<b;});}
+ while(l[last+1]&&l[last+1].z-l[last].z-l[last].h<=t+8&&!between(l[last].z+l[last].h,l[last+1].z))last++;
+ var top=l[last].z+l[last].h,limit=cc.height-t-2;
+ s.z.forEach(function(z){if(z-t>=top-1)limit=Math.min(limit,z-t-2);});
+ s.rodZ.forEach(function(z){if(z>=top)limit=Math.min(limit,z-30);});
+ if(l[last+1])limit=Math.min(limit,l[last+1].z-4);
+ return {last:last,max:Math.max(l[j].h,Math.min(MAX_DRAWER,l[j].h+Math.floor(limit-top))),min:MIN_DRAWER};
+}
+/* нова висота однієї шухляди: ті, що стоять на ній, їдуть разом; у комоді різницю віддає сусід */
+function resizeDrawer(p,r,at,h){
+ var s=r.carcasses[at.c].sections[at.k],d=s.dl[at.j];
+ if(!d)return {ok:false,msg:""};
+ var room=drawerRoom(p,r,at),next=Math.round(Math.max(room.min,Math.min(room.max,h))),delta=next-d.h;
+ if(!delta)return {ok:false,msg:h>d.h?"Вище не вміщається: заважає полиця, штанга, верх чи сусідній фасад.":h<d.h?"Нижче не можна.":""};
+ if(p.type==="komod")return at.j+1<s.dl.length?dragEdge(p,r,at,delta):dragEdge(p,r,{c:at.c,k:at.k,j:at.j-1},-delta);
+ pinSection(p,r,at.c,at.k);
+ var list=p.carcasses[at.c].sections[at.k].dz,i;
+ list[at.j][1]=next;
+ for(i=at.j+1;i<=room.last;i++)list[i][0]+=delta;
+ return {ok:true,h:next};
+}
 /* ---- Кошторис: кількості з проєкту, ціни вписує людина ---- */
 function ceil1(v){return Math.ceil(v*10-1e-9)/10;}
 function money(v){return Math.round(v*100)/100;}
@@ -1692,7 +1723,8 @@ function frontSvg(full){
   for(k=1;k<cc.sections.length;k++)s+=rectZ(x0+cc.sections[k].x-t,off+t,t,Hc-off-2*t,4,"p"+c+"_"+(k-1),"",Y);
   for(k=0;k<cc.sections.length;k++){
    var sec=cc.sections[k],sx=x0+sec.x,Ws=sec.w;
-   sec.dl.forEach(function(d,n){s+=rectZ(sec.face.x,d.z,sec.face.w,d.h,10,"dr"+c+"_"+k+"_"+n,"",Y)+knob(sec.face.x+sec.face.w/2,d.z+d.h*0.65,Math.min(160,sec.face.w/3),18,Y);});
+   sec.dl.forEach(function(d,n){s+=rectZ(sec.face.x,d.z,sec.face.w,d.h,10,"dr"+c+"_"+k+"_"+n,"",Y)+knob(sec.face.x+sec.face.w/2,d.z+d.h*0.65,Math.min(160,sec.face.w/3),18,Y);
+    if(full&&P.type!=="komod")s+='<rect class="grip" x="'+(sec.face.x+sec.face.w/2-60)+'" y="'+(Y(d.z+d.h)-12)+'" width="120" height="30" rx="15"/>';});
    sec.covers.forEach(function(v,n){s+=rectZ(sx+P.shelfClear/2,v-t,Ws-P.shelfClear,t,5,"cv"+c+"_"+k+"_"+n,"",Y);});
    for(j=0;j<sec.z.length;j++)s+=rectZ(sx+P.shelfClear/2,sec.z[j]-t,Ws-P.shelfClear,t,5,"sh"+c+"_"+k+"_"+j,"",Y);
    for(j=0;j<sec.rodZ.length;j++)if(Ws>4)s+='<rect class="part p7" data-uid="r'+c+'_'+k+'_'+j+'" data-pos="7" x="'+(sx+2)+'" y="'+(Y(sec.rodZ[j])-14)+'" width="'+(Ws-4)+'" height="28"/>';
@@ -1741,6 +1773,7 @@ function frontSvg(full){
   cg.sections.forEach(function(sg,k){
    var f0=sg.face;
    sg.dl.forEach(function(d,j){s+=grabRect("drawer",c,k,j,f0.x,Y(d.z+d.h),f0.w,d.h);});
+   if(P.type!=="komod")sg.dl.forEach(function(d,j){s+=grabRect("size",c,k,j,f0.x,Y(d.z+d.h)-30,f0.w,95);});
    if(P.type==="komod")sg.dl.forEach(function(d,j){if(j<sg.dl.length-1)s+=grabRect("edge",c,k,j,f0.x,Y(d.z+d.h)-35,f0.w,70);});
   });
   cg.sections.forEach(function(sg,k){
@@ -1922,7 +1955,12 @@ function fillAt(uid){
 }
 function drawerAt(uid){var m=/^dr(\d+)_(\d+)_(\d+)$/.exec(uid||"");return m?{c:+m[1],k:+m[2],j:+m[3]}:null;}
 function fillMenuHtml(uid){
- if(drawerAt(uid))return '<button data-act="delDrawer">Прибрати шухляду</button><hr>';
+ var dr=drawerAt(uid);
+ if(dr){
+  var ds=R.carcasses[dr.c]&&R.carcasses[dr.c].sections[dr.k],one=ds&&ds.dl[dr.j];
+  if(!one)return "";
+  return '<label class="fld menufld"><span>Висота фасаду, мм</span><div><input type="number" inputmode="numeric" id="fillH" value="'+one.h+'"></div></label><button data-act="setFill">Задати висоту</button><button data-act="delDrawer">Прибрати шухляду</button><hr>';
+ }
  var a=fillAt(uid);if(!a)return "";
  var sec=R.carcasses[a.c]&&R.carcasses[a.c].sections[a.k],z=sec&&(a.kind==="rod"?sec.rodZ:sec.z)[a.j];
  if(z===undefined)return "";
@@ -1945,6 +1983,10 @@ function fillAction(act,v){
  if(act==="addShelf"||act==="addRod"){
   if(!V.addAt)return true;
   res=addFill(P,R,act==="addRod"?"rod":"shelf",V.addAt,V.addAt.z);
+ }else if(act==="setFill"&&drawerAt(selUid)){
+  var dh=Number(String($("fillH").value).replace(",","."));
+  if(!(dh>0))return true;
+  res=resizeDrawer(P,R,drawerAt(selUid),dh);
  }else if(act==="delFill"||act==="setFill"){
   a=fillAt(selUid);if(!a)return true;
   if(act==="delFill")removeFill(P,R,a.kind,a);
@@ -1989,10 +2031,10 @@ function applyView(){
 function resetView(){hidden={};hiddenPos={};onlyUid=null;hlPos=null;selUid=null;selPos=null;closeMenu();}
 
 /* перетягування полиць і штанг; на виді спереду також між секціями */
-var KIND_POS={shelf:5,rod:7,drawer:10,edge:10,wall:4};
+var KIND_POS={shelf:5,rod:7,drawer:10,size:10,edge:10,wall:4};
 function fillUid(kind,c,k,j){
  if(kind==="wall")return "p"+c+"_"+k;
- return ({rod:"r",drawer:"dr",edge:"ed",shelf:"sh"})[kind]+c+"_"+k+"_"+j;
+ return ({rod:"r",drawer:"dr",size:"dr",edge:"ed",shelf:"sh"})[kind]+c+"_"+k+"_"+j;
 }
 function grabRect(kind,c,k,j,x,y,w,h){
  return '<rect class="grab grab-'+kind+'" data-kind="'+kind+'" data-uid="'+fillUid(kind,c,k,j)+'" data-pos="'+KIND_POS[kind]+'" data-c="'+c+'" data-k2="'+k+'" data-j="'+j+'" x="'+x+'" y="'+y+'" width="'+w+'" height="'+(h||90)+'"/>';
@@ -2016,7 +2058,7 @@ function fillBounds(d){
  var floor=cc.sections[d.to.k].floor,lo=rod?floor+t+150:floor+2*t+60,hi=rod?cc.height-t-100:cc.height-t-30;
  return {lo:Math.ceil(lo/step)*step,hi:Math.floor(hi/step)*step,step:step};
 }
-var KIND_NAMES={shelf:"Полиця",rod:"Штанга",drawer:"Шухляда"};
+var KIND_NAMES={size:"Шухляда",shelf:"Полиця",rod:"Штанга",drawer:"Шухляда"};
 function placeTip(html,x,y){
  var tip=$("dragTip");tip.hidden=false;tip.innerHTML=html;
  tip.style.left=Math.max(8,Math.min(x+18,window.innerWidth-tip.offsetWidth-8))+"px";
@@ -2024,6 +2066,7 @@ function placeTip(html,x,y){
 }
 function showTip(d,x,y){
  if(d.out)return placeTip(d.isNew?"Тягніть у секцію":"Відпустіть, щоб <b>прибрати</b>",x,y);
+ if(d.kind==="size")return placeTip("Висота фасаду: <b>"+(d.h+d.dz)+"</b> мм"+(d.dz>=d.room.max-d.h?"<br>Вище не вміщається":""),x,y);
  if(d.kind==="wall"){var w=R.carcasses[d.c].sections;return placeTip("Секції: <b>"+Math.round(w[d.k].w+d.dx)+"</b> | <b>"+Math.round(w[d.k+1].w-d.dx)+"</b> мм",x,y);}
  if(d.kind==="edge"){var l=R.carcasses[d.c].sections[d.k].dl;return placeTip("Фасади: <b>"+Math.round(l[d.j].h+d.dz)+"</b> / <b>"+Math.round(l[d.j+1].h-d.dz)+"</b> мм",x,y);}
  var h=KIND_NAMES[d.kind]+' від підлоги: <b>'+((d.kind==="drawer"?Math.round(d.z-d.h/2):d.z)+R.legs)+'</b> мм';
@@ -2065,13 +2108,14 @@ function dragGhost(d){
  var t=P.material.t;
  if(d.out){if(d.ghost)d.ghost.setAttribute("width",0);return;}
  if(d.kind==="wall"){var cc=R.carcasses[d.c],nx=cc.x+cc.sections[d.k+1].x-t+d.dx;ghost(d,nx,cc.off+t,t,cc.height-cc.off-2*t);return;}
+ if(d.kind==="size"){var cs=R.carcasses[d.c].sections[d.k];ghost(d,cs.face.x,cs.dl[d.j].z,cs.face.w,d.h+d.dz);return;}
  if(d.kind==="edge"){var cg=R.carcasses[d.c],sg=cg.sections[d.k],e=sg.dl[d.j];ghost(d,sg.face.x,e.z+e.h+d.dz-6,sg.face.w,12);return;}
  if(d.kind==="drawer"){ghost(d,d.sx+2,d.z-d.h/2,d.sw-4,d.h);return;}
  if(d.isNew)ghost(d,d.sx+2,d.z-t,d.sw-4,d.kind==="rod"?28:t);
 }
 function fillStart(d,ev,type){
  var x=ev.clientX,y=ev.clientY;
- d.hold=makeHold(type,x,y,function(){closeMenu();liftFill(d,true);if(d.kind!=="wall"&&d.kind!=="edge")showTip(d,x,y);buzz();});
+ d.hold=makeHold(type,x,y,function(){closeMenu();liftFill(d,true);if(d.kind!=="wall"&&d.kind!=="edge"&&d.kind!=="size")showTip(d,x,y);buzz();});
  sdrag=d;
 }
 document.addEventListener("pointerdown",function(ev){
@@ -2090,13 +2134,14 @@ document.addEventListener("pointerdown",function(ev){
  var c=+gr.getAttribute("data-c"),k=+gr.getAttribute("data-k2"),j=+gr.getAttribute("data-j"),cc=R.carcasses[c],sec=cc&&cc.sections[k];if(!sec)return;
  var z0=0;
  if(kind==="shelf"||kind==="rod"){z0=(kind==="rod"?sec.rodZ:sec.z)[j];if(z0===undefined)return;}
- if((kind==="drawer"||kind==="edge")&&!sec.dl[j])return;
+ if((kind==="drawer"||kind==="edge"||kind==="size")&&!sec.dl[j])return;
  var type=ev.pointerType||"mouse";
  if(type==="mouse")ev.preventDefault();
  var svg=gr.ownerSVGElement,p=svgPt(svg,ev.clientX,ev.clientY);
  var d={kind:kind,c:c,k:k,j:j,to:{c:c,k:k},sx:cc.x+sec.x,sw:sec.w,front:!!(svg.parentNode&&svg.parentNode.id==="front"),
   svg:svg,pid:ev.pointerId,px:p.x,py:p.y,z0:z0,z:z0,dx:0,dz:0,moved:false,out:false,uid:uid};
  if(kind==="drawer"){d.h=sec.dl[j].h;d.z0=d.z=Math.round(sec.dl[j].z+d.h/2);}
+ if(kind==="size"){d.h=sec.dl[j].h;d.room=drawerRoom(P,R,{c:c,k:k,j:j});}
  fillStart(d,ev,type);
  try{gr.setPointerCapture(ev.pointerId);}catch(er){}
 });
@@ -2107,13 +2152,15 @@ document.addEventListener("pointermove",function(ev){
  if(state==="wait")return;
  var d=sdrag,p=svgPt(d.svg,ev.clientX,ev.clientY),dx=p.x-d.px,dy=p.y-d.py;
  if(!d.isNew&&!d.moved){
-  var far=d.kind==="wall"?Math.abs(dx):d.kind==="edge"?Math.abs(dy):Math.max(Math.abs(dy),d.front?Math.abs(dx):0);
+  var far=d.kind==="wall"?Math.abs(dx):d.kind==="edge"||d.kind==="size"?Math.abs(dy):Math.max(Math.abs(dy),d.front?Math.abs(dx):0);
   if(far<25)return;
  }
  d.moved=true;closeMenu();
  if(d.kind==="wall"){
   var w=R.carcasses[d.c].sections,both=w[d.k].w+w[d.k+1].w;
   d.dx=Math.round(Math.max(MIN_SECTION,Math.min(both-MIN_SECTION,w[d.k].w+dx))-w[d.k].w);
+ }else if(d.kind==="size"){
+  d.dz=Math.round(Math.max(d.room.min,Math.min(d.room.max,(d.h-dy)))-d.h);
  }else if(d.kind==="edge"){
   var l=R.carcasses[d.c].sections[d.k].dl,sum=l[d.j].h+l[d.j+1].h;
   d.dz=Math.round(Math.max(MIN_FRONT,Math.min(sum-MIN_FRONT,l[d.j].h-dy))-l[d.j].h);
@@ -2137,6 +2184,7 @@ function dropFill(d){
  var from={c:d.c,k:d.k,j:d.j},low=d.kind==="drawer"?Math.round(d.z-d.h/2):0;
  if(d.kind==="wall")return movePartition(P,R,d.c,d.k,d.dx);
  if(d.kind==="edge")return dragEdge(P,R,from,d.dz);
+ if(d.kind==="size")return d.dz?resizeDrawer(P,R,from,d.h+d.dz):null;
  if(d.isNew){
   if(d.out)return null;
   return d.kind==="drawer"?addDrawer(P,R,d.to,low):addFill(P,R,d.kind,d.to,d.z);
