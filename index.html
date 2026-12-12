@@ -264,6 +264,15 @@ button.narrow{display:none}
 .order h2{margin:0;font:700 22px var(--fd);flex:1;min-width:140px}
 .panel>h2.ot{padding:11px 14px}
 .osheet svg{width:100%;height:auto;display:block}
+.ogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:6px 0 14px}
+.osh{display:block;width:100%;min-width:0;text-align:left;padding:6px;border:1px solid var(--line);background:var(--sheet);font-weight:400}
+.osh.big{grid-column:1/-1}
+.osh[aria-pressed="true"]{background:var(--sheet);border-color:var(--ink)}
+.osh .shtitle,.osh .osheet{display:block}
+.offbtn{border:none;background:none;padding:4px 0;font:inherit;color:inherit;text-align:left}
+.offrow.closed{display:none}
+.off{white-space:nowrap}
+@media print{.ogrid{display:block}.osh{border:0;padding:0;margin-bottom:10px;break-inside:avoid}.offrow.closed{display:table-row}}
 /* присадки */
 .drillpart{margin:14px 0;break-inside:avoid}
 .dsvg{border:1px solid var(--line);background:#fff;border-radius:3px}
@@ -2746,17 +2755,18 @@ function renderSteps(bodyToo){
 }
 
 function m2(v){return (v/1e6).toFixed(2).replace(".",",");}
+/* залишки згорнуті в рядку матеріалу; що розгорнуто, пам'ятаємо до перезавантаження */
+var offOpen={},sumList=[];
+function toggleOff(id){offOpen[id]=!offOpen[id];renderSummary(sumList);}
 function renderSummary(list){
- var h='<table class="tbl"><tr><th>Матеріал</th><th>Деталі</th><th>Листи</th><th>Залишки</th><th>Відходи</th></tr>',rest="";
+ sumList=list;
+ var h='<table class="tbl"><tr><th>Матеріал</th><th>Деталі</th><th>Листи</th><th>Залишки</th><th>Відходи</th></tr>';
  list.forEach(function(s){
-  h+='<tr><td>'+matName(s.id)+'</td><td>'+s.count+' шт., <b>'+m2(s.partsArea)+'</b> м²</td><td>'+s.sheets+' шт., <b>'+m2(s.sheetArea)+'</b> м²</td><td><b>'+m2(s.offArea)+'</b> м²</td><td>'+m2(s.waste)+' м²</td></tr>';
-  if(s.offcuts.length){
-   rest+='<h3>Залишки '+matName(s.id)+'</h3><table class="tbl"><tr><th>Довжина, мм</th><th>Ширина, мм</th><th>К-сть</th><th>Площа разом</th></tr>';
-   s.offcuts.forEach(function(o){rest+='<tr><td class="n">'+o.L+'</td><td class="n">'+o.w+'</td><td class="n">'+o.qty+'</td><td>'+m2(o.L*o.w*o.qty)+' м²</td></tr>';});
-   rest+='</table>';
-  }
+  var has=s.offcuts.length,open=!!offOpen[s.id];
+  h+='<tr><td>'+(has?'<button type="button" class="offbtn" data-a="off" data-id="'+esc(s.id)+'" aria-expanded="'+open+'">'+(open?"▾ ":"▸ ")+matName(s.id)+'</button>':matName(s.id))+'</td><td>'+s.count+' шт., <b>'+m2(s.partsArea)+'</b> м²</td><td>'+s.sheets+' шт., <b>'+m2(s.sheetArea)+'</b> м²</td><td><b>'+m2(s.offArea)+'</b> м²</td><td>'+m2(s.waste)+' м²</td></tr>';
+  if(has)h+='<tr class="offrow'+(open?"":" closed")+'"><td colspan="5">'+s.offcuts.map(function(o){return '<span class="off">'+o.L+'×'+o.w+(o.qty>1?" ("+o.qty+" шт.)":"")+'</span>';}).join(" · ")+' <span class="small">мм</span></td></tr>';
  });
- $("summary").innerHTML=h+'</table>'+rest+'<p class="small">Залишки: шматки від 150 мм, які ще можна використати. Відходи: пропили, обрізка краю й дрібні шматки.</p>';
+ $("summary").innerHTML=h+'</table><p class="small">Залишки: шматки від 150 мм, які ще можна використати; натисніть на матеріал, щоб побачити розміри. Відходи: пропили, обрізка краю й дрібні шматки.</p>';
 }
 /* гроші: пробіл між тисячами, копійки лише коли вони є */
 function uah(v){var s=String(Math.round(v*100)/100).split(".");return s[0].replace(/\B(?=(\d{3})+$)/g," ")+(s[1]?","+s[1]:"")+" грн";}
@@ -2914,11 +2924,11 @@ var HELP={
  drill:["Присадки",["Креслення кожної деталі з отворами: конфірмати, полицетримачі, петлі, напрямні, штанги.","Колір отвору на кресленні такий самий, як кружок у таблиці під ним. Кружки на великих деталях намальовані більшими за отвір, щоб їх було видно; точні діаметри в таблиці.","Координати в таблиці під кресленням, у міліметрах. Щоб надрукувати, спершу натисніть «Показати присадки», потім «Друк» у списку деталей.","Напрямні, штанги й планки петель у різних виробників свої: звірте перед свердлінням.","Отвір під полицетримач: на 3 мм нижче полиці, за 37 мм від країв. Планки петель теж стоять за 37 мм від переду: перевірте, чи не збігаються.","На перегородці заповнений кружок означає праву сторону, порожній — ліву."]],
  hw:["Фурнітура",["Конфірмати, ніжки, напрямні, петлі й ручки рахуються за виробом.","Кількості перевірте перед покупкою."]],
  cost:["Кошторис",["Впишіть свої ціни: вони спільні для всіх виробів і замовлень.","Робота й доставка зберігаються в цьому виробі й додаються в кошторис замовлення."]],
- sum:["Площа й залишки",["Скільки квадратних метрів у деталях і що лишиться з листів."]],
+ sum:["Площа й залишки",["Скільки квадратних метрів у деталях і що лишиться з листів.","Натисніть на матеріал, щоб побачити розміри залишків."]],
  sheets:["Листи",["Деталі розкладаються самі, окремо за матеріалом і товщиною.","Деталь можна перетягнути на інший лист (на телефоні спершу затисніть), а дотиком повернути.","«Розкласти заново» повертає автоматичний розкрій."]],
  orders:["Замовлення",["Замовлення: кілька виробів разом, наприклад меблі на всю квартиру.","Нове замовлення одразу просить назву; виріб відкривається натиском на картку.","«＋ Додати виріб» питає тип; далі тип не міняється.","«Разом по замовленню»: усі деталі, фурнітура, кошторис і спільні листи.","«⋯» біля замовлення: назва, копія, файл, видалення. «⋯» біля виробу: те саме для виробу."]],
  types:["Які бувають вироби",["Шафа-купе: розсувні двері. Шафа з дверима: двері на петлях.","Відкрита шафа: штанги й полиці без дверей. Стелаж: самі полиці.","Комод: низький, із шухлядами й накладними фасадами.","Тумба: низька, з двома дверцятами, на ніжках. Антресоль: окрема шафка під стелею.","Одразу з’явиться готовий приклад, переробляйте під себе. Тип потім не міняється: потрібен інший, додайте новий виріб."]],
- together:["Разом по замовленню",["Деталі всіх виробів. Номер «2.5» означає: виріб 2, деталь 5.","Плити однакової товщини й розміру листа розкладаються на спільні листи, тож відходів менше.","Ціни спільні з виробами; роботу й доставку вписують у кожному виробі.","Листи тут складаються заново: перекладання деталей вручну в окремих виробах не враховується."]],
+ together:["Разом по замовленню",["Деталі всіх виробів. Номер «2.5» означає: виріб 2, деталь 5.","Плити однакової товщини й розміру листа розкладаються на спільні листи, тож відходів менше.","Листи стоять поруч: натисніть на лист, щоб збільшити, ще раз, щоб зменшити. Друкуються великими.","Ціни спільні з виробами; роботу й доставку вписують у кожному виробі.","Листи тут складаються заново: перекладання деталей вручну в окремих виробах не враховується."]],
  save:["Збереження",["Замовлення зберігаються самі в цьому браузері.","«↶ Скасувати» повертає попередній крок, «⋯» → «Копія» робить другий варіант.","«⋯» → «У файл» і «Відкрити з файлу» переносять виріб на інший пристрій.","Усе замовлення: «⋯» біля його назви, «Зберегти у файл»."]]
 };
 HELP.news=["Що нового",[]];
@@ -2933,6 +2943,9 @@ function helpOpen(id){
 }
 /* ---- Версія й «Що нового». Після кожного оновлення: новий номер і запис ПЕРШИМ у списку ---- */
 var CHANGES=[
+ ["2.3","12.12.2026",[
+  "«Разом по замовленню»: листи стоять поруч, натисніть на лист, щоб збільшити.",
+  "«Площа й залишки»: розміри залишків відкриваються натиском на матеріал."]],
  ["2.2","12.12.2026",[
   "На телефоні сторінка коротша: кошторис, фурнітура, залишки й листи згорнуті, натисніть на назву, щоб відкрити.",
   "«Копія» та «У файл» тепер під «⋯» угорі.",
@@ -2984,7 +2997,7 @@ function orderTitle(id){
 function openOrder(id){
  banner("");closeMenu();P=null;R=null;layFor=null;
  var o=orderCalc(store.orderProducts(id));
- ORD={id:id,name:orderTitle(id),o:o,lay:orderLayout(o)};
+ ORD={id:id,name:orderTitle(id),o:o,lay:orderLayout(o),big:null};
  showScreen("order");navEnter();renderOrder();
 }
 function orderCostHtml(){
@@ -2995,6 +3008,19 @@ function orderCostHtml(){
  h+='<tr><td colspan="3">Матеріали разом</td><td>'+uah(e.materials)+'</td></tr>';
  h+='<tr><td colspan="3">Робота, доставка, інше (з кошторисів виробів)</td><td>'+uah(money(e.work+e.other))+'</td></tr>';
  return h+'</table><p class="sumline">'+totalText(e)+'</p>';
+}
+/* листи стоять поруч, щоб було видно всі; натиск робить один великим */
+function toggleSheet(no){ORD.big=ORD.big===no?null:no;renderOrderSheets();}
+function renderOrderSheets(){
+ var h="",no=0,i;
+ ORD.o.groups.forEach(function(g,gi){
+  var m=g.material,sheets=ORD.lay[g.key]||[];
+  S={sheetL:m.sheetL,sheetW:m.sheetW,kerf:m.kerf,trim:Math.max(0,m.trim),grain:m.grain,reserve:m.reserve,t:g.th};
+  h+='<div class="sumline"><b>'+g.label+':</b> '+sheets.length+' лист(и), з запасом '+m.reserve+'%: <b>'+sheetsWithReserve({material:m},sheets)+'</b></div><div class="ogrid">';
+  for(i=0;i<sheets.length;i++){no++;var big=ORD.big===String(no);h+='<button type="button" class="osh'+(big?" big":"")+'" data-a="oBig" data-id="'+no+'" aria-pressed="'+big+'"><span class="shtitle"><b>Лист '+no+'</b> <span class="small">заповнено '+fillPct(sheets[i])+'%</span></span><span class="osheet">'+sheetSvg(sheets[i],"o"+gi,i,"print",false,700)+'</span></button>';}
+  h+='</div>';
+ });
+ $("oSheets").innerHTML=h+'<p class="small">Натисніть на лист, щоб збільшити. Номер на деталі: виріб і деталь зі списку. Ручні переміщення деталей на листах окремих виробів тут не враховуються: листи розкладаються разом заново.</p>';
 }
 function renderOrder(){
  var o=ORD.o,h,i;
@@ -3013,14 +3039,7 @@ function renderOrder(){
  o.hardware.forEach(function(x){h+='<tr><td>'+x.name+'</td><td class="n">'+x.qty+'</td><td>'+x.note+'</td></tr>';});
  $("oHw").innerHTML=h+'</table>';
  $("oCost").innerHTML=orderCostHtml();
- h="";var no=0;
- o.groups.forEach(function(g,gi){
-  var m=g.material,sheets=ORD.lay[g.key]||[];
-  S={sheetL:m.sheetL,sheetW:m.sheetW,kerf:m.kerf,trim:Math.max(0,m.trim),grain:m.grain,reserve:m.reserve,t:g.th};
-  h+='<div class="sumline"><b>'+g.label+':</b> '+sheets.length+' лист(и), з запасом '+m.reserve+'%: <b>'+sheetsWithReserve({material:m},sheets)+'</b></div>';
-  for(i=0;i<sheets.length;i++){no++;h+='<div class="psheet"><div class="shtitle"><b>Лист '+no+'</b> <span class="small">заповнено '+fillPct(sheets[i])+'%</span></div><div class="osheet">'+sheetSvg(sheets[i],"o"+gi,i,"print",false,700)+'</div></div>';}
- });
- $("oSheets").innerHTML=h+'<p class="small">Номер на деталі: виріб і деталь зі списку. Ручні переміщення деталей на листах окремих виробів тут не враховуються: листи розкладаються разом заново.</p>';
+ renderOrderSheets();
 }
 function orderCsv(){return partsCsv({parts:ORD.o.parts.map(function(p){var row={},k;for(k in p)row[k]=p[k];row.name=ORD.o.items[p.item-1].p.name+": "+p.name;return row;})});}
 /* ---- Креслення присадок ---- */
@@ -3369,6 +3388,8 @@ document.addEventListener("click",function(ev){
   else if(name==="orderExport")download(orderTitle(id)+".json",store.exportOrder(id),"application/json");
   else if(name==="orderDelYes"){store.removeOrder(id);V.expanded=null;V.confirmDel=null;V.adding=null;renderProjects();}
   else if(name==="oPrint")window.print();
+  else if(name==="oBig")toggleSheet(id);
+  else if(name==="off")toggleOff(id);
   else if(name==="oCsv")download(ORD.name+".csv",orderCsv(),"text/csv;charset=utf-8");
   else if(name==="home")leave();
   else if(name==="seeNews")seeNews();
