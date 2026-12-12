@@ -628,7 +628,10 @@ function calc(p){
   add(4,Math.round(openH),inD,t,m-1,"body",true,pNotch>0&&nd>0?"виріз "+fmtMm(pNotch)+"×"+fmtMm(nd)+" мм у задньому нижньому куті":"","c"+c);
   var cc={x:x,lt:lt,rt:rt,width:Wc,height:Hc,openW:openW,openH:openH,secW:secW,off:off,cD:cD,innerD:inD,back:!!car.back,sections:[]};
   /* яруси дверей рахуємо наперед: на їх межах стоять нерухомі полиці */
-  var tiers=p.type==="hinged"&&Wc>0&&Hc>0?doorTiers(p,{width:Wc,height:Hc,off:off,sections:new Array(m)},legs):null;
+  var walls=[0],at0=lt;
+  for(k=0;k<m-1;k++){at0+=widths[k]+t;walls.push(at0-t/2);}
+  walls.push(Wc);
+  var tiers=p.type==="hinged"&&Wc>0&&Hc>0?doorTiers(p,{width:Wc,height:Hc,off:off,sections:new Array(m),walls:walls,t:t},legs):null;
   var cuts=tiers?tiers.cuts.map(function(q){return Math.round(q+t/2);}).filter(function(q){return q>off+2*t+50&&q<Hc-t-50;}):[];
   cc.tiers=tiers;
   for(k=0;k<m;k++){
@@ -735,22 +738,24 @@ function calc(p){
   if(!(d.w>0&&d.h>200)){warn("Двері не виходять за такими розмірами ("+at+").");return;}
   d.warn.forEach(warn);
   d.leaves.forEach(function(lf,i){
-   add(6,lf.h,lf.w,t,lf.count,"body","all","розпашні"+(many?", ярус "+(lf.tier+1):"")+"; петлі (центр від низу дверей): "+hingePlaces(lf.h).join(", "),"c"+c+(lf.tier?"t"+lf.tier:""));
-   if(lf.w>600)warn("Двері "+lf.w+" мм ширші за 600 мм ("+at+"): петлі можуть не витримати. Додайте ще одні.");
-   if(lf.w<200)warn("Двері дуже вузькі: "+lf.w+" мм ("+at+").");
+   doorSizes(lf,function(w,qty,n){
+    add(6,lf.h,w,t,qty,"body","all","розпашні"+(many?", ярус "+(lf.tier+1):"")+"; петлі (центр від низу дверей): "+hingePlaces(lf.h).join(", "),"c"+c+(lf.tier?"t"+lf.tier:"")+(n?"d"+n:""));
+    if(w>600)warn("Двері "+w+" мм ширші за 600 мм ("+at+"): петлі можуть не витримати. Додайте ще одні.");
+    if(w<200)warn("Двері дуже вузькі: "+w+" мм ("+at+").");
+   });
   });
   if(d.z+legs<0)warn("Двері виходять нижче підлоги. Збільште «Низ дверей від підлоги».");
   if(d.z+d.h>cc.height+1)warn("Двері вищі за корпус на "+Math.round(d.z+d.h-cc.height)+" мм: перевірте, чи є над ним місце.");
-  if(d.loose&&d.leaves.length)warn("Середнім дверям нема на що кріпити петлі ("+at+"): зробіть стільки секцій, скільки дверей, або змініть кількість дверей.");
+  if(d.loose&&d.leaves.length)warn("Середнім дверям нема на що кріпити петлі ("+at+"): змініть кількість дверей або додайте перегородку.");
   if(cc.sections.some(function(s){return s.drawers>0;}))warn("Шухляди за розпашними дверима: беріть петлі з відкриванням на 165° або залиште вставку з боку петель, щоб шухляда не зачепила двері.");
  });
 
  /* дверцята антресолі завжди на петлях */
  if(p.top.doors&&(kupe||p.type==="hinged"))R.tops.forEach(function(T){
-  var d=hingedDoors({hinged:{count:null,gap:gap,h:null,bottom:null}},{width:T.width,height:T.height,off:0,sections:new Array(T.m)},0);
+  var d=hingedDoors({hinged:{count:null,gap:gap,h:null,bottom:null}},{width:T.width,height:T.height,off:0,sections:new Array(T.m),walls:[0].concat(T.xs.slice(1).map(function(v){return v-t/2;}),[T.width]),t:t},0);
   if(!(d.w>0&&d.h>100))return;
   T.door=d;
-  add(6,d.h,d.w,t,d.count,"body","all","антресоль; петлі (центр від низу дверцят): "+hingePlaces(d.h).join(", "),"a"+T.c);
+  doorSizes(d,function(w,qty,n){add(6,d.h,w,t,qty,"body","all","антресоль; петлі (центр від низу дверцят): "+hingePlaces(d.h).join(", "),"a"+T.c+(n?"d"+n:""));});
  });
  if(noSides){
   warn("Без боковин полиці тримаються на стінах: заміряйте ширину ніші внизу, посередині й угорі.");
@@ -1197,18 +1202,62 @@ function hingePlaces(h){
  return out;
 }
 /* двері одного корпусу; z: низ дверей від низу корпусу (від'ємне — закриває ніжки) */
+/* скільки дверей на кожну групу секцій: поділ на n суцільних груп із найменшою найширшою */
+function doorGroups(walls,n){
+ var m=walls.length-1,best=null;
+ (function go(from,left,list){
+  if(left===1){
+   var all=list.concat([[from,m]]),max=Math.max.apply(null,all.map(function(g){return walls[g[1]]-walls[g[0]];}));
+   if(!best||max<best.max)best={max:max,list:all};
+   return;
+  }
+  for(var to=from+1;to<=m-left+1;to++)go(to,left-1,list.concat([[from,to]]));
+ })(0,n,[]);
+ return best.list;
+}
+/* двері за секціями: кожна група стоїть від середини стінки до середини стінки.
+   n порожнє: на секцію по одній, на ширшу за 600 мм дві */
+function doorsBySection(walls,n){
+ var m=walls.length-1,out=[],i,k;
+ if(n&&n<m)return doorGroups(walls,n).map(function(g){return {a:g[0],b:g[1],k:1};});
+ for(i=0;i<m;i++)out.push({a:i,b:i+1,k:n?1:Math.max(1,Math.min(2,Math.ceil((walls[i+1]-walls[i])/600)))});
+ for(k=n?n-m:0;k>0;k--){
+  var free=out.filter(function(g){return g.k<2;}),list=free.length?free:out,pick=list[0];
+  list.forEach(function(g){if((walls[g.b]-walls[g.a])/g.k>(walls[pick.b]-walls[pick.a])/pick.k)pick=g;});
+  pick.k++;
+ }
+ return out;
+}
+/* cc.walls: середини боковин і перегородок від лівого краю; без них секції вважаються рівними */
 function hingedDoors(p,cc,legs){
- var hg=p.hinged,gap=Math.max(0,hg.gap),m=cc.sections.length,sides=[],loose=false,j;
- var n=hg.count>0?Math.max(1,Math.min(6,Math.round(hg.count))):Math.max(1,Math.ceil(cc.width/600));
+ var hg=p.hinged,gap=Math.max(0,hg.gap),m=cc.sections.length,W=cc.width,i,j;
+ var walls=cc.walls;
+ if(!walls){walls=[];for(i=0;i<=m;i++)walls.push(W*i/m);}
+ var set=hg.count>0?Math.max(1,Math.min(6,Math.round(hg.count))):null;
+ var n=set||Math.max(1,Math.ceil(W/600));
  var z=hg.bottom!==null?hg.bottom-legs:cc.off+gap/2;
  var h=hg.h!==null?hg.h:cc.height-gap/2-z;
- for(j=0;j<n;j++){
-  /* петлі можна прикрутити лише там, де під краєм дверей є боковина чи перегородка */
-  var left=j*m%n===0,right=(j+1)*m%n===0;
-  if(!left&&!right)loose=true;
-  sides.push(n>1&&j===n-1&&right?"r":left?"l":"r");
+ /* петлі прикручують лише там, де під краєм дверей є боковина чи перегородка */
+ var tol=cc.walls?Math.max(9,(cc.t||18)/2)+1:0.5;
+ function wallAt(x){for(var q=0;q<walls.length;q++)if(Math.abs(walls[q]-x)<=tol)return q;return -1;}
+ var out={h:Math.round(h),z:z,span:W,gap:gap,sides:[],ws:[],xs:[],walls:[],loose:false};
+ function door(x,w,left,right,preferRight){
+  var side=(preferRight&&right>=0)||(left<0&&right>=0)?"r":left>=0?"l":"r",at=side==="l"?left:right;
+  if(at<0)out.loose=true;
+  out.xs.push(x);out.ws.push(w);out.sides.push(side);out.walls.push(at);
  }
- return {w:Math.floor((cc.width-n*gap)/n),h:Math.round(h),z:z,count:n,span:cc.width,gap:gap,sides:sides,loose:loose};
+ var w=Math.floor((W-n*gap)/n),equal=[];
+ for(j=0;j<n;j++)equal.push([wallAt(j*W/n),wallAt((j+1)*W/n)]);
+ if(m<2||equal.every(function(e){return e[0]>=0||e[1]>=0;})){
+  for(j=0;j<n;j++)door(gap/2+j*(w+gap),w,equal[j][0],equal[j][1],n>1&&j===n-1);
+ }else{
+  doorsBySection(walls,set).forEach(function(g){
+   var a=walls[g.a],b=walls[g.b],dw=Math.floor((b-a)/g.k-gap),q;
+   for(q=0;q<g.k;q++)door(a+gap/2+q*(dw+gap),dw,q===0?g.a:-1,q===g.k-1?g.b:-1,(g.k>1&&q===g.k-1)||(g.k===1&&g.b===m&&g.a>0));
+  });
+ }
+ out.count=out.ws.length;out.w=out.count?out.ws[0]:0;
+ return out;
 }
 
 /* яруси дверей знизу вгору: h — висота (порожньо: порівну з рештою), n — скільки дверей
@@ -1232,7 +1281,7 @@ function doorTiers(p,cc,legs){
   var cnt=list[i]&&list[i].n!==undefined&&list[i].n!==null?list[i].n:null;
   if(n>1&&th<TIER_MIN)warn.push("Ярус "+(i+1)+" (знизу) замалий: "+th+" мм. Нижче "+TIER_MIN+" мм двері незручні, а петлі можуть не стати.");
   if(cnt!==0){
-   var d=hingedDoors({hinged:{count:cnt===null?p.hinged.count:cnt,gap:p.hinged.gap,h:th,bottom:null}},{width:cc.width,height:cc.height,off:cc.off,sections:cc.sections},legs);
+   var d=hingedDoors({hinged:{count:cnt===null?p.hinged.count:cnt,gap:p.hinged.gap,h:th,bottom:null}},{width:cc.width,height:cc.height,off:cc.off,sections:cc.sections,walls:cc.walls,t:cc.t},legs);
    d.z=z;d.tier=i;out.leaves.push(d);
   }
   if(i<n-1)out.cuts.push(z+th+gap/2);
@@ -1252,6 +1301,12 @@ function spreadShelves(n,lo,hi,cuts){
  }
  segs.forEach(function(s){for(j=1;j<=s.n;j++)out.push(s.a+j*(s.b-s.a)/(s.n+1));});
  return out;
+}
+/* двері однакової ширини рядком: f(ширина, скільки, порядковий номер ширини) */
+function doorSizes(d,f){
+ var list=[];
+ d.ws.forEach(function(w){var x=list.filter(function(q){return q[0]===w;})[0];if(x)x[1]++;else list.push([w,1]);});
+ list.forEach(function(q,i){f(q[0],q[1],i);});
 }
 /* ---- Полиці й штанги: перенести, додати, прибрати ---- */
 /* найближче до want вільне місце в [lo,hi] з кроком step; busy: зайняті проміжки (межі вільні) */
@@ -1722,8 +1777,8 @@ function drill(p,r){
   /* планки петель: на тій стінці, біля якої край дверей */
   function plates(door,w){
    door.sides.forEach(function(side,j){
-    var at=(side==="l"?j:j+1)*door.sections/door.count;
-    if(at!==Math.round(at))return;
+    var at=door.d.walls[j];
+    if(at<0)return;
     hingePlaces(door.d.h).forEach(function(v){
      var target=w[at];if(!target)return;
      var z=door.d.z+v,face=side==="l"?"права":"ліва";
@@ -1752,8 +1807,8 @@ function drill(p,r){
  });
  function door(d,name,c){
   if(!(d&&d.w>0&&d.h>200))return;
-  d.sides.forEach(function(side){
-   var pan=drillPanel(6,name+", петлі "+(side==="l"?"ліворуч":"праворуч"),d.h,d.w);
+  d.sides.forEach(function(side,j){
+   var pan=drillPanel(6,name+", петлі "+(side==="l"?"ліворуч":"праворуч"),d.h,d.ws[j]);
    hingePlaces(d.h).forEach(function(v){addHole(pan,"cup",v,22.5,"внутрішня");});
    all.push([pan,c]);
   });
@@ -2118,7 +2173,7 @@ function doorRects(){
   /* номер у uid: ярус × 10 + двері */
   (R.doors||[]).forEach(function(d,i){
    (d.leaves||[]).forEach(function(lf){
-    for(var j=0;j<lf.count;j++)out.push({uid:"d"+i+"_"+(lf.tier*10+j),x:R.carcasses[i].x+lf.gap/2+j*(lf.w+lf.gap),z:lf.z,w:lf.w,h:lf.h,side:lf.sides[j]});
+    for(var j=0;j<lf.count;j++)out.push({uid:"d"+i+"_"+(lf.tier*10+j),x:R.carcasses[i].x+lf.xs[j],z:lf.z,w:lf.ws[j],h:lf.h,side:lf.sides[j]});
    });
   });
   return out.concat(topDoorRects());
@@ -2136,7 +2191,7 @@ function topDoorRects(){
  var out=[];
  R.tops.forEach(function(T){
   var d=T.door;if(!d)return;
-  for(var j=0;j<d.count;j++)out.push({uid:"ad"+T.c+"_"+j,x:T.x+d.gap/2+j*(d.w+d.gap),z:T.z+d.z,w:d.w,h:d.h,side:d.sides[j],top:T});
+  for(var j=0;j<d.count;j++)out.push({uid:"ad"+T.c+"_"+j,x:T.x+d.xs[j],z:T.z+d.z,w:d.ws[j],h:d.h,side:d.sides[j],top:T});
  });
  return out;
 }
@@ -3085,7 +3140,7 @@ var HELP={
  step2:["Розміри",["Ширину й висоту можна вписати тут або тягнути вушка на кресленні.","Кількість корпусів і секцій ділить виріб на частини.","Порожня глибина означає: порахує програма."]],
  step3:["Матеріал",["Товщина ДСП, крайка, лист і пропил впливають на розміри деталей та розкрій.","Задня стінка з ХДФ рахується окремою деталлю.","«Напрямок декору» забороняє повертати деталі на листі."]],
  step4:["Низ",["Виріб стоїть на підлозі, на цоколі або на ніжках; висота корпусу перераховується.","Виріз під плінтус потрібен, коли шафа стає впритул до стіни."]],
- step5:["Двері",["Двері на петлях можна поділити на яруси: висота й кількість у кожного свої, 0 дверей дає відкриту нішу. На межах стоять нерухомі полиці.","Купе: виберіть, де стоять двері, скільки їх і доріжок.","Розміри профілю тут орієнтовні: впишіть свої, від виробника.","Двері на петлях: кількість, зазор, висота й низ від підлоги."]],
+ step5:["Двері",["Двері на петлях стають так, щоб кожні мали боковину чи перегородку для петель: при секціях різної ширини й двері різні.","Двері на петлях можна поділити на яруси: висота й кількість у кожного свої, 0 дверей дає відкриту нішу. На межах стоять нерухомі полиці.","Купе: виберіть, де стоять двері, скільки їх і доріжок.","Розміри профілю тут орієнтовні: впишіть свої, від виробника.","Двері на петлях: кількість, зазор, висота й низ від підлоги."]],
  step6:["Наповнення",["Полиці бувають рухомі (на полицетримачах) чи нерухомі (на конфірматах). Окрему змінюють натиском на неї.","Кнопки ＋ і − додають полиці, штанги й шухляди в кожну секцію.","Готовий набір заповнює секцію за один дотик.","Зручніше пальцем: тягніть деталі на кресленні."]],
  step7:["Перевірка",["Тут зібрані зауваження: прогин полиць, нестача місця, двері й шухляди.","Перегляньте їх перед порізкою."]],
  parts:["Список деталей",["Натисніть назву деталі, щоб змінити розмір чи крайку; повернути можна розрахунковий.","«Своя деталь» додає те, чого програма не порахувала.","Друк, «Поділитися» й файл для Excel — під списком."]],
@@ -3111,6 +3166,8 @@ function helpOpen(id){
 }
 /* ---- Версія й «Що нового». Після кожного оновлення: новий номер і запис ПЕРШИМ у списку ---- */
 var CHANGES=[
+ ["2.5","12.12.2026",[
+  "Виправлено: двері на петлях тепер ідуть за перегородками. Раніше при секціях різної ширини петлі могли опинитися там, де їх нема на що прикрутити."]],
  ["2.4","12.12.2026",[
   "Виправлено: двері на петлях і фасади шухляд у списку тепер на дві крайки менші, готовий розмір підписано в примітці. Якщо вже порізали за старим списком, перевірте.",
   "Крок «Двері» тепер перед «Наповненням», двері на кресленні з'являються самі; на телефоні в цих кроках є малий вид шафи.",
