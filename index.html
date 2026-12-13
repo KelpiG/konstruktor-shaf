@@ -483,15 +483,16 @@ function newProject(type,name){
  /* тумба й антресоль: та сама шафа з дверима, лише з іншими розмірами */
  var sub=type==="tumba"||type==="antresol"?type:"";if(sub)type="hinged";
  var sh=type==="shelving",open=type==="open",hinged=type==="hinged",komod=type==="komod";
- var p={v:1,id:newId(),name:name||(sub==="tumba"?"Тумба":sub==="antresol"?"Антресоль":sh?"Стелаж":open?"Відкрита шафа":komod?"Комод":"Шафа"),updated:0,type:sh?"shelving":open?"open":hinged?"hinged":komod?"komod":"kupe",
+ var p={v:1,id:newId(),name:name||(sub==="tumba"?"Тумба":sub==="antresol"?"Антресоль":sh?"Стелаж":open?"Відкрита шафа":komod?"Комод":"Шафа"),updated:0,
+   type:sh?"shelving":open?"open":hinged?"hinged":komod?"komod":"kupe",
   niche:{on:false,W:3150,H:2400,D:600},size:{W:sh||komod?800:1500,H:sh?2000:komod?850:2400},gaps:{side:10,mid:2,top:10},
   carcasses:[],
   material:{t:18,edge:2,sheetL:2800,sheetW:2070,kerf:4,trim:10,reserve:5,grain:false,backT:3},
   base:{kind:"floor",h:100,notch:{on:false,h:70,d:15}},
   doors:{mode:"inside",frame:"frame",count:2,tracks:2,cutW:0,cutH:0,insertT:16,overlap:25,deduct:null,depth:null,bottom:25},
   depth:null,rodH:1800,shelfClear:2,snap:true,layout:null,done:{},over:{},extra:[],cost:{work:0,other:0},
-  drawer:{gap:13,len:null,frontLess:4},
-  hinged:{count:null,gap:2,h:null,bottom:null,tiers:[]},shelfFix:false,
+  drawer:{gap:13,len:null,frontLess:4,kind:"ball"},
+  hinged:{count:null,gap:2,h:null,bottom:null,tiers:[],kind:"std",wide:false},shelfFix:false,
   top:{on:false,h:450,doors:true},noSides:false,order:"",room:"",load:null,sub:sub};
  if(sub){p.size={W:sub==="tumba"?800:1200,H:sub==="tumba"?600:450};if(sub==="tumba"){p.depth=450;p.base.kind="legs";}}
  /* чистий лист: порожній корпус, наповнення додає людина */
@@ -552,7 +553,11 @@ function cleanProject(o){
  take(p.base,o.base);take(p.cost,o.cost);take(p.drawer,o.drawer);p.drawer.len=opt(o.drawer&&o.drawer.len);
  take(p.hinged,o.hinged);
  var tr=o.hinged&&Array.isArray(o.hinged.tiers)?o.hinged.tiers.slice(0,4):[];
- p.hinged.tiers=tr.map(function(x){return {h:x&&x.h>0&&x.h<6000?Math.round(x.h):null,n:x&&typeof x.n==="number"&&x.n>=0?Math.min(6,Math.round(x.n)):null};});take(p.top,o.top);p.hinged.count=opt(o.hinged&&o.hinged.count);p.hinged.h=opt(o.hinged&&o.hinged.h);p.hinged.bottom=opt(o.hinged&&o.hinged.bottom);take(p.base.notch,o.base&&o.base.notch);take(p.doors,o.doors);
+ p.hinged.tiers=tr.map(function(x){return {h:x&&x.h>0&&x.h<6000?Math.round(x.h):null,n:x&&typeof x.n==="number"&&x.n>=0?Math.min(6,Math.round(x.n)):null};});
+   take(p.top,o.top);p.hinged.count=opt(o.hinged&&o.hinged.count);p.hinged.h=opt(o.hinged&&o.hinged.h);p.hinged.bottom=opt(o.hinged&&o.hinged.bottom);
+   take(p.base.notch,o.base&&o.base.notch);take(p.doors,o.doors);
+ if(o.hinged&&HINGE_KINDS.indexOf(o.hinged.kind)>=0)p.hinged.kind=o.hinged.kind;
+ if(o.drawer&&SLIDE_KINDS.indexOf(o.drawer.kind)>=0)p.drawer.kind=o.drawer.kind;
  if(o.base&&["floor","plinth","legs"].indexOf(o.base.kind)>=0)p.base.kind=o.base.kind;
  if(o.doors&&["inside","front","wide"].indexOf(o.doors.mode)>=0)p.doors.mode=o.doors.mode;
  p.doors.count=Math.max(1,Math.min(12,Math.round(p.doors.count)));
@@ -609,7 +614,8 @@ function fromOld(name,o){
  p.material.kerf=num(o.kerf,4);p.material.reserve=num(o.reserve,5);p.material.grain=!!o.grain;
  p.base.notch={on:o.plinthOn!==false,h:num(o.plinthH,70),d:num(o.plinthD,15)};
  var doors=Math.max(1,Math.round(num(o.doors,4)));
- p.doors={mode:"wide",frame:"frame",cutW:0,cutH:0,count:doors,tracks:Math.min(4,doors),insertT:num(o.doorT,16),overlap:num(o.doorOverlap,25),deduct:num(o.doorDeduct,80),depth:null,bottom:num(o.doorBottom,25)};
+ p.doors={mode:"wide",frame:"frame",cutW:0,cutH:0,count:doors,tracks:Math.min(4,doors),insertT:num(o.doorT,16),overlap:num(o.doorOverlap,25),
+   deduct:num(o.doorDeduct,80),depth:null,bottom:num(o.doorBottom,25)};
  p.depth=num(o.depth,500);p.rodH=num(o.rodH,1800);p.shelfClear=num(o.shelfClear,2);p.snap=o.snap!==false;
  return p;
 }
@@ -662,7 +668,21 @@ function rodHeights(count,rodH,height,t,room){
  return [top-1000,top];
 }
 
+/* Порядок: підготовка → кожен корпус (секції, шухляди, антресоль) → двері → перевірки → список деталей.
+   K: спільне для всіх кроків (проєкт, розміри, результат R, add і warn). */
 function calc(p){
+ var K=calcStart(p),x=K.niche?K.side:0,c;
+ for(c=0;c<K.n;c++){calcCarcass(K,c,x);x+=K.Wc+(K.niche?p.gaps.mid:0);}
+ calcSlidingDoors(K);
+ calcSwingDoors(K);
+ calcTopDoors(K);
+ calcChecks(K);
+ calcFinish(K);
+ return K.R;
+}
+
+/* спільні розміри й збирач деталей: однакові деталі складаються в один рядок */
+function calcStart(p){
  var mat=p.material,t=mat.t,n=p.carcasses.length,niche=p.niche.on,kupe=p.type==="kupe",rodsOk=!noRods(p.type),mode=p.doors.mode,komod=p.type==="komod";
  var noSides=niche&&p.noSides,side=noSides?0:p.gaps.side,gap=Math.max(0,p.hinged.gap);
  var ah=p.top.on&&!komod?Math.max(200,Math.min(900,p.top.h)):0;
@@ -686,131 +706,156 @@ function calc(p){
   var eL=o&&o.L?o.L:L,eW=o&&o.W&&W!==null?o.W:W,edges=o&&o.edges?cleanEdges(o.edges):{l:all,r:all,t:!!edge,b:all};
   var manual=!!o,key=pos+"|"+eL+"|"+eW+"|"+th+"|"+note+"|"+(manual?"m"+[edges.l,edges.r,edges.t,edges.b].map(Number).join(""):"")+(name?"|"+at:"");
   if(seen[key]){seen[key].qty+=qty;seen[key].ids.push(id);return;}
-  seen[key]={pos:pos,key:key,name:name||PART_NAMES[pos],L:eL,W:eW,th:th,qty:qty,mat:part,edges:edges,edgeSet:all||!!(o&&o.edges)||!!name,note:note,ids:[id],calcL:L,calcW:W,manual:manual,extra:name?at:null};
+  seen[key]={pos:pos,key:key,name:name||PART_NAMES[pos],L:eL,W:eW,th:th,qty:qty,mat:part,edges:edges,edgeSet:all||!!(o&&o.edges)||
+    !!name,note:note,ids:[id],calcL:L,calcW:W,manual:manual,extra:name?at:null};
   order.push(seen[key]);
  }
  if(!(t>0))warn("Товщина ДСП має бути більшою за нуль.");
  if(!(Wc>0))warn("Розміри не сходяться: ширина корпусу не додатна. Перевірте ширину, зазори й кількість корпусів.");
  if(!(Hc>0))warn("Розміри не сходяться: висота корпусу не додатна.");
  if(!(D>0))warn("Глибина корпусу має бути більшою за нуль.");
+ return {p:p,mat:mat,t:t,n:n,niche:niche,kupe:kupe,rodsOk:rodsOk,mode:mode,komod:komod,noSides:noSides,side:side,gap:gap,ah:ah,legs:legs,off:off,Wc:Wc,Hc:Hc,D:D,nd:nd,nh:nh,R:R,warn:warn,add:add,order:order};
+}
 
- var x=niche?side:0,c,k;
- for(c=0;c<n;c++){
-  var car=p.carcasses[c],free=komod?null:car.tree,back=car.back?mat.backT:0;
-  var lt=noSides&&c===0?0:t,rt=noSides&&c===n-1?0:t,sides=(lt?1:0)+(rt?1:0);
-  /* у вільному поділі «секції» для дверей і антресолі — це проміжки між суцільними стінками */
-  var fw=free&&Wc>0?freeWalls(p,free,Wc,lt,rt):null,m=fw?fw.length-1:car.sections.length;
-  var openW=Wc-lt-rt,openH=Hc-off-2*t,secW=(openW-(m-1)*t)/m,widths=sectionWidths(car,m,openW-(m-1)*t),sx=lt,xs=[];
-  var cD=Math.round(D-mat.edge-back),inD=cD-(kupe&&mode==="inside"?doorDepthOf(p):0);
-  if(!(secW>0))warn("Розміри не сходяться: ширина секції не додатна.");
-  if(!(openH>0))warn("Розміри не сходяться: між верхом і дном немає місця.");
-  if(kupe&&mode==="inside"&&!(inD>0))warn("Двері займають усю глибину корпусу. Збільште глибину.");
-  var sideNote=nh>0?"виріз "+fmtMm(nh)+"×"+fmtMm(nd)+" мм у задньому нижньому куті":"";
-  add(1,Math.round(Hc),cD,t,sides,"body",true,sideNote,"c"+c);
-  add(2,Math.floor(openW),cD,t,1,"body",true,"","c"+c);
-  var cutBottom=nh>off;
-  add(3,Math.floor(openW),Math.round(cD-(cutBottom?nd:0)),t,1,"body",true,cutBottom?"на "+fmtMm(nd)+" мм коротше під плінтус":"","c"+c);
-  var pNotch=nh-off-t;
-  if(!fw)add(4,Math.round(openH),inD,t,m-1,"body",true,pNotch>0&&nd>0?"виріз "+fmtMm(pNotch)+"×"+fmtMm(nd)+" мм у задньому нижньому куті":"","c"+c);
-  var cc={x:x,lt:lt,rt:rt,width:Wc,height:Hc,openW:openW,openH:openH,secW:secW,off:off,cD:cD,innerD:inD,back:!!car.back,sections:[]};
-  /* яруси дверей рахуємо наперед: на їх межах стоять нерухомі полиці */
-  var walls=[0],at0=lt;
-  for(k=0;k<m-1;k++){at0+=widths[k]+t;walls.push(at0-t/2);}
-  walls.push(Wc);
-  if(fw)walls=fw;
-  var tiers=p.type==="hinged"&&Wc>0&&Hc>0?doorTiers(p,{width:Wc,height:Hc,off:off,sections:new Array(m),walls:walls,t:t},legs):null;
-  var cuts=tiers?tiers.cuts.map(function(q){return Math.round(q+t/2);}).filter(function(q){return q>off+2*t+50&&q<Hc-t-50;}):[];
-  if(tiers){doorEach(tiers,car.doorSet);tiers.clash=sidesSet(car.doorSet)&&doorClash(tiers,walls.length);}
-  cc.tiers=tiers;
-  if(fw){
-   cc.free=freeLayout(p,free,{x:lt,z:off+t,w:Math.max(0,openW),h:Math.max(0,openH)});cc.free.m=m;
-   if(openW>0&&openH>0&&inD>0){freeParts(p,R,cc,c,add,warn);if(tiers)freeDoorWarns(p,R,cc,c,walls,warn);}
-   else{cc.free.cells=[];cc.free.boards=[];cc.free.nFix=0;cc.free.nV=0;}
-   for(k=0;k<m;k++)xs.push(k?walls[k]+t/2:lt);
-  }
-  for(k=0;!fw&&k<m;k++){
-   var src=car.sections[k],sw=widths[k],st=komod?komodStack(src,off,Hc,gap):drawerStack(src,off,Hc,t),floor=st.floor,shelves=komod&&st.n?0:src.shelves,at="корпус "+(c+1)+", секція "+(k+1);
-   /* штанга стає не вище, ніж вміщаються вішаки й полиця над нею; чого не вміщається, того не робимо */
-   var room=shelves?200:100,maxRod=Math.round(Hc-t-room),minRod=floor+t+150,rods=rodsOk?src.rods:0;
-   if(rods>1&&Math.min(2000,maxRod)-1000<minRod){rods=1;warn("Двом штангам бракує висоти ("+at+"): залишена одна.");}
-   if(rods&&maxRod<minRod){rods=0;warn("Штанзі бракує висоти ("+at+").");}
-   var rodZ=rodHeights(rods,Math.min(p.rodH-legs,maxRod),Hc,t,room);
-   if(rods===1&&maxRod<p.rodH-legs&&!(src.rz&&src.rz.length===1))warn("Штангу опущено до "+maxRod+" мм від низу корпусу: вище вона не вміщається.");
-   /* штанги, які перетягнули вручну, стоять там, де їх поставили */
-   if(src.rz&&src.rz.length===rodZ.length)rodZ=src.rz.map(function(v){return Math.round(Math.max(floor+t+150,Math.min(Hc-t-100,v)));}).sort(function(a,b){return a-b;});
-   var sec={shelves:shelves,rods:rodZ.length,rodZ:rodZ,z:shelfHeights({shelves:shelves,rodTop:rodZ.length?rodZ[rodZ.length-1]:null,z:src.z},{t:t,height:Hc,off:floor,snap:p.snap,cuts:cuts}),drawers:st.n,drH:st.h,floor:floor,dl:st.list,covers:st.covers,cover:st.covers.length?st.covers[st.covers.length-1]:null,x:sx,w:sw};
-   sec.fx=sec.z.map(function(z,j){return src.fx&&typeof src.fx[j]==="boolean"?src.fx[j]:!!p.shelfFix;});
-   sec.tier=cuts.slice();
-   cuts.forEach(function(q){
-    if(sec.z.some(function(z){return Math.abs(z-q)<t+60;}))warn("Полиця стоїть впритул до нерухомої на межі дверей ("+at+"): перемістіть або приберіть її.");
-    if(sec.dl.some(function(d){return d.z<q&&d.z+d.h>q-t;}))warn("Шухляди доходять до полиці на межі дверей ("+at+"): зробіть нижній ярус вищим або зменште шухляди.");
-   });
-   if(cuts.length&&sec.rodZ.length){
-    var under=cuts.filter(function(q){return q<sec.rodZ[0];}),room2=under.length?sec.rodZ[0]-under[under.length-1]:null;
-    if(room2!==null&&room2<900)warn("Полиця на межі дверей забирає висоту: під вішаками лишається "+room2+" мм ("+at+"). Зробіть нижній ярус нижчим або приберіть штангу.");
-    if(cuts.some(function(q){return q>sec.rodZ[sec.rodZ.length-1]-40&&q<sec.rodZ[sec.rodZ.length-1]+t+60;}))warn("Штанга впритул до полиці на межі дверей ("+at+"): вішак не почепити.");
-   }
-   xs.push(sx);sx+=sw+t;
-   cc.sections.push(sec);
-   var shW=Math.floor(sw-p.shelfClear);
-   /* нерухомі (свої, кришки шухляд і на межах дверей) ріжуть без зазору й кріплять конфірматами */
-   var fixedN=sec.fx.filter(Boolean).length,nSh=sec.z.length-fixedN+(p.shelfFix?0:st.covers.length),nFix=fixedN+cuts.length+(p.shelfFix?st.covers.length:0);
-   add(5,shW,inD,t,nSh,"body",true,"зазор "+fmtMm(p.shelfClear)+" мм по ширині","c"+c+"k"+k);
-   add(5,Math.floor(sw),inD,t,nFix,"body",true,"нерухома, на конфірматах","c"+c+"k"+k+"f");
-   sec.nFix=nFix;R.nShelves+=nSh;R.nFixed+=nFix;
-   if(st.n<st.want)warn("Шухляд ("+at+") влазить лише "+st.n+" з "+st.want+": бракує висоти.");
-   if(st.n){
-    var len=slideLength(p,inD,komod?0:t),boxW=Math.floor(sw-2*p.drawer.gap),less=komod?60:40;
-    /* де стоять фасади: потрібно і деталям, і кресленням */
-    var face;
-    if(komod){
-     var from=k===0?0:sec.x-t/2,to=k===m-1?Wc:sec.x+sw+t/2;
-     face={x:x+from+gap/2,w:Math.floor(to-from-gap),y:cD,boxZ:30};
-    }else face={x:x+sec.x+p.drawer.frontLess/2,w:Math.floor(sw-p.drawer.frontLess),y:inD-t,boxZ:20};
-    face.len=len;face.less=less;sec.face=face;
-    /* фасади однієї висоти — один рядок; інші висоти мають свій, щоб ручні зміни не переплутались */
-    var hs=[],count={};
-    st.list.forEach(function(d){if(!count[d.h]){count[d.h]=0;hs.push(d.h);}count[d.h]++;});
-    var ats=hs.map(function(h,i){return "c"+c+"k"+k+(i?"h"+h:"");});
-    hs.forEach(function(h,i){add(10,face.w,h,t,count[h],"body","all",komod?"накладний фасад":"фасад усередині секції",ats[i]);});
-    if(!len)warn("Корпус замілкий для напрямних шухляд ("+at+"). Збільште глибину або задайте коротші напрямні.");
-    else{
-     hs.forEach(function(h,i){
-      add(11,len,h-less,t,2*count[h],"body",true,"під напрямні "+len+" мм",ats[i]);
-      add(12,boxW-2*t,h-less,t,2*count[h],"body",true,"передня й задня",ats[i]);
-     });
-     add(13,boxW,len,mat.backT,st.n,"back",false,"ХДФ, прибити знизу","c"+c+"k"+k);
-    }
-    R.drawers.push({c:c,k:k,n:st.n,len:len,w:boxW});
-    if(rodZ.length&&st.list.some(function(d){return d.z<rodZ[0]&&rodZ[0]-d.z-d.h<600;}))warn("Штанга над шухлядами занадто низько ("+at+"): вішаки впиратимуться в полицю.");
-   }
-   if(sec.z.some(function(z,j){return j>0&&z-sec.z[j-1]<t+60;}))warn("Полиці стоять надто щільно: приберіть кілька полиць або штангу в цій секції.");
-   var sag=sec.z.length?shelfWarn(p,shW,"поставте перегородку"):null;
-   if(sag)warn(sag);
-   if(rodZ.length){
-    add(7,Math.floor(sw-4),null,null,rodZ.length,null,false,"довжина орієнтовна","c"+c+"k"+k);R.nRods+=rodZ.length;
-    if(sw-4>1000)warn("Штанга "+fmtMm(sw-4)+" мм без опори прогнеться. Додайте середню опору.");
-    if(rodZ[rodZ.length-1]>Hc-t-100)warn("Штанга занадто високо для корпусу.");
-    if(rodZ.length>1&&rodZ[0]<off+600&&!st.n)warn("Нижня штанга занадто низько: корпус замалий для двох штанг.");
-    if(rodDepthWarn(inD))warn(rodDepthWarn(inD));
-   }
-   if(sw>0&&sw<250)warn("Секція дуже вузька: "+fmtMm(sw)+" мм.");
-  }
-  if(ah){
-   var a="a"+c,note="антресоль";
-   add(1,ah,cD,t,sides,"body",true,note,a);
-   add(2,Math.floor(openW),cD,t,1,"body",true,note,a);
-   add(3,Math.floor(openW),cD,t,1,"body",true,note,a);
-   add(4,ah-2*t,cD,t,m-1,"body",true,note,a);
-   if(car.back)add(8,ah,Math.floor(Wc),mat.backT,1,"back",false,"ХДФ, антресоль",a);
-   R.tops.push({c:c,x:x,z:Hc,width:Wc,height:ah,lt:lt,rt:rt,openW:openW,secW:secW,xs:xs,m:m,cD:cD,door:null});
-  }
-  if(car.back)add(8,Math.round(Hc-nh),Math.floor(Wc),mat.backT,1,"back",false,"ХДФ, накладна ззаду","c"+c);
-  if(off>0)add(9,Math.floor(openW),Math.round(off),t,2,"body",false,"спереду й ззаду"+(nd>0?", задню відступити на "+fmtMm(nd)+" мм":""),"c"+c);
-  R.carcasses.push(cc);
-  x+=Wc+(niche?p.gaps.mid:0);
+/* один корпус: боковини, верх, низ, перегородки, задня стінка, цоколь */
+function calcCarcass(K,c,x){
+ var p=K.p,mat=K.mat,t=K.t,n=K.n,kupe=K.kupe,mode=K.mode,komod=K.komod,noSides=K.noSides,ah=K.ah,legs=K.legs,off=K.off,Wc=K.Wc,Hc=K.Hc,D=K.D,nd=K.nd,nh=K.nh,R=K.R,warn=K.warn,add=K.add;
+ var k;
+ var car=p.carcasses[c],free=komod?null:car.tree,back=car.back?mat.backT:0;
+ var lt=noSides&&c===0?0:t,rt=noSides&&c===n-1?0:t,sides=(lt?1:0)+(rt?1:0);
+ /* у вільному поділі «секції» для дверей і антресолі — це проміжки між суцільними стінками */
+ var fw=free&&Wc>0?freeWalls(p,free,Wc,lt,rt):null,m=fw?fw.length-1:car.sections.length;
+ var openW=Wc-lt-rt,openH=Hc-off-2*t,secW=(openW-(m-1)*t)/m,widths=sectionWidths(car,m,openW-(m-1)*t),sx=lt,xs=[];
+ var cD=Math.round(D-mat.edge-back),inD=cD-(kupe&&mode==="inside"?doorDepthOf(p):0);
+ if(!(secW>0))warn("Розміри не сходяться: ширина секції не додатна.");
+ if(!(openH>0))warn("Розміри не сходяться: між верхом і дном немає місця.");
+ if(kupe&&mode==="inside"&&!(inD>0))warn("Двері займають усю глибину корпусу. Збільште глибину.");
+ var sideNote=nh>0?"виріз "+fmtMm(nh)+"×"+fmtMm(nd)+" мм у задньому нижньому куті":"";
+ add(1,Math.round(Hc),cD,t,sides,"body",true,sideNote,"c"+c);
+ add(2,Math.floor(openW),cD,t,1,"body",true,"","c"+c);
+ var cutBottom=nh>off;
+ add(3,Math.floor(openW),Math.round(cD-(cutBottom?nd:0)),t,1,"body",true,cutBottom?"на "+fmtMm(nd)+" мм коротше під плінтус":"","c"+c);
+ var pNotch=nh-off-t;
+ if(!fw)add(4,Math.round(openH),inD,t,m-1,"body",true,pNotch>0&&nd>0?"виріз "+fmtMm(pNotch)+"×"+fmtMm(nd)+" мм у задньому нижньому куті":"","c"+c);
+ var cc={x:x,lt:lt,rt:rt,width:Wc,height:Hc,openW:openW,openH:openH,secW:secW,off:off,cD:cD,innerD:inD,back:!!car.back,sections:[]};
+ /* яруси дверей рахуємо наперед: на їх межах стоять нерухомі полиці */
+ var walls=[0],at0=lt;
+ for(k=0;k<m-1;k++){at0+=widths[k]+t;walls.push(at0-t/2);}
+ walls.push(Wc);
+ if(fw)walls=fw;
+ var tiers=p.type==="hinged"&&Wc>0&&Hc>0?doorTiers(p,{width:Wc,height:Hc,off:off,sections:new Array(m),walls:walls,t:t},legs):null;
+ var cuts=tiers?tiers.cuts.map(function(q){return Math.round(q+t/2);}).filter(function(q){return q>off+2*t+50&&q<Hc-t-50;}):[];
+ if(tiers){doorEach(tiers,car.doorSet);tiers.clash=sidesSet(car.doorSet)&&doorClash(tiers,walls.length);}
+ cc.tiers=tiers;
+ if(fw){
+  cc.free=freeLayout(p,free,{x:lt,z:off+t,w:Math.max(0,openW),h:Math.max(0,openH)});cc.free.m=m;
+  if(openW>0&&openH>0&&inD>0){freeParts(p,R,cc,c,add,warn);if(tiers)freeDoorWarns(p,R,cc,c,walls,warn);}
+  else{cc.free.cells=[];cc.free.boards=[];cc.free.nFix=0;cc.free.nV=0;}
+  for(k=0;k<m;k++)xs.push(k?walls[k]+t/2:lt);
  }
+ for(k=0;!fw&&k<m;k++)sx=calcSection(K,cc,c,k,{car:car,widths:widths,cuts:cuts,m:m,cD:cD,inD:inD,sx:sx,xs:xs});
+ if(ah)calcTopBox(K,c,{car:car,x:x,lt:lt,rt:rt,sides:sides,openW:openW,secW:secW,xs:xs,m:m,cD:cD});
+ if(car.back)add(8,Math.round(Hc-nh),Math.floor(Wc),mat.backT,1,"back",false,"ХДФ, накладна ззаду","c"+c);
+ if(off>0)add(9,Math.floor(openW),Math.round(off),t,2,"body",false,"спереду й ззаду"+(nd>0?", задню відступити на "+fmtMm(nd)+" мм":""),"c"+c);
+ R.carcasses.push(cc);
+}
 
+/* одна секція: штанги, полиці, шухляди; повертає лівий край наступної секції */
+function calcSection(K,cc,c,k,G){
+ var p=K.p,t=K.t,rodsOk=K.rodsOk,komod=K.komod,gap=K.gap,legs=K.legs,off=K.off,Hc=K.Hc,R=K.R,warn=K.warn,add=K.add;
+ var car=G.car,widths=G.widths,cuts=G.cuts,cD=G.cD,inD=G.inD,sx=G.sx,xs=G.xs;
+ var src=car.sections[k],sw=widths[k],st=komod?komodStack(src,off,Hc,gap):drawerStack(src,off,Hc,t),floor=st.floor,shelves=komod&&st.n?0:src.shelves,at="корпус "+(c+1)+", секція "+(k+1);
+ /* штанга стає не вище, ніж вміщаються вішаки й полиця над нею; чого не вміщається, того не робимо */
+ var room=shelves?200:100,maxRod=Math.round(Hc-t-room),minRod=floor+t+150,rods=rodsOk?src.rods:0;
+ if(rods>1&&Math.min(2000,maxRod)-1000<minRod){rods=1;warn("Двом штангам бракує висоти ("+at+"): залишена одна.");}
+ if(rods&&maxRod<minRod){rods=0;warn("Штанзі бракує висоти ("+at+").");}
+ var rodZ=rodHeights(rods,Math.min(p.rodH-legs,maxRod),Hc,t,room);
+ if(rods===1&&maxRod<p.rodH-legs&&!(src.rz&&src.rz.length===1))warn("Штангу опущено до "+maxRod+" мм від низу корпусу: вище вона не вміщається.");
+ /* штанги, які перетягнули вручну, стоять там, де їх поставили */
+ if(src.rz&&src.rz.length===rodZ.length)rodZ=src.rz.map(function(v){return Math.round(Math.max(floor+t+150,Math.min(Hc-t-100,v)));}).sort(function(a,b){return a-b;});
+ var sec={shelves:shelves,rods:rodZ.length,rodZ:rodZ,z:shelfHeights({shelves:shelves,rodTop:rodZ.length?rodZ[rodZ.length-1]:null,z:src.z},{
+   t:t,height:Hc,off:floor,snap:p.snap,cuts:cuts}),drawers:st.n,drH:st.h,floor:floor,dl:st.list,covers:st.covers,
+   cover:st.covers.length?st.covers[st.covers.length-1]:null,x:sx,w:sw};
+ sec.fx=sec.z.map(function(z,j){return src.fx&&typeof src.fx[j]==="boolean"?src.fx[j]:!!p.shelfFix;});
+ sec.tier=cuts.slice();
+ cuts.forEach(function(q){
+  if(sec.z.some(function(z){return Math.abs(z-q)<t+60;}))warn("Полиця стоїть впритул до нерухомої на межі дверей ("+at+"): перемістіть або приберіть її.");
+  if(sec.dl.some(function(d){return d.z<q&&d.z+d.h>q-t;}))warn("Шухляди доходять до полиці на межі дверей ("+at+"): зробіть нижній ярус вищим або зменште шухляди.");
+ });
+ if(cuts.length&&sec.rodZ.length){
+  var under=cuts.filter(function(q){return q<sec.rodZ[0];}),room2=under.length?sec.rodZ[0]-under[under.length-1]:null;
+  if(room2!==null&&room2<900)warn("Полиця на межі дверей забирає висоту: під вішаками лишається "+room2+" мм ("+at+"). Зробіть нижній ярус нижчим або приберіть штангу.");
+  if(cuts.some(function(q){return q>sec.rodZ[sec.rodZ.length-1]-40&&q<sec.rodZ[sec.rodZ.length-1]+t+60;}))warn("Штанга впритул до полиці на межі дверей ("+at+"): вішак не почепити.");
+ }
+ xs.push(sx);sx+=sw+t;
+ cc.sections.push(sec);
+ var shW=Math.floor(sw-p.shelfClear);
+ /* нерухомі (свої, кришки шухляд і на межах дверей) ріжуть без зазору й кріплять конфірматами */
+ var fixedN=sec.fx.filter(Boolean).length,nSh=sec.z.length-fixedN+(p.shelfFix?0:st.covers.length),nFix=fixedN+cuts.length+(p.shelfFix?st.covers.length:0);
+ add(5,shW,inD,t,nSh,"body",true,"зазор "+fmtMm(p.shelfClear)+" мм по ширині","c"+c+"k"+k);
+ add(5,Math.floor(sw),inD,t,nFix,"body",true,"нерухома, на конфірматах","c"+c+"k"+k+"f");
+ sec.nFix=nFix;R.nShelves+=nSh;R.nFixed+=nFix;
+ if(st.n<st.want)warn("Шухляд ("+at+") влазить лише "+st.n+" з "+st.want+": бракує висоти.");
+ if(st.n)calcDrawers(K,cc,c,k,{sec:sec,st:st,sw:sw,at:at,rodZ:rodZ,inD:inD,cD:cD,m:G.m});
+ if(sec.z.some(function(z,j){return j>0&&z-sec.z[j-1]<t+60;}))warn("Полиці стоять надто щільно: приберіть кілька полиць або штангу в цій секції.");
+ var sag=sec.z.length?shelfWarn(p,shW,"поставте перегородку"):null;
+ if(sag)warn(sag);
+ if(rodZ.length){
+  add(7,Math.floor(sw-4),null,null,rodZ.length,null,false,"довжина орієнтовна","c"+c+"k"+k);R.nRods+=rodZ.length;
+  if(sw-4>1000)warn("Штанга "+fmtMm(sw-4)+" мм без опори прогнеться. Додайте середню опору.");
+  if(rodZ[rodZ.length-1]>Hc-t-100)warn("Штанга занадто високо для корпусу.");
+  if(rodZ.length>1&&rodZ[0]<off+600&&!st.n)warn("Нижня штанга занадто низько: корпус замалий для двох штанг.");
+  if(rodDepthWarn(inD))warn(rodDepthWarn(inD));
+ }
+ if(sw>0&&sw<250)warn("Секція дуже вузька: "+fmtMm(sw)+" мм.");
+ return sx;
+}
+
+/* шухляди секції: фасади, коробки, дно */
+function calcDrawers(K,cc,c,k,G){
+ var p=K.p,mat=K.mat,t=K.t,n=K.n,komod=K.komod,gap=K.gap,Wc=K.Wc,R=K.R,warn=K.warn,add=K.add;
+ var sec=G.sec,st=G.st,sw=G.sw,at=G.at,rodZ=G.rodZ,inD=G.inD,cD=G.cD,m=G.m,x=cc.x;
+ var len=slideLength(p,inD,komod?0:t),boxW=Math.floor(sw-2*p.drawer.gap),less=komod?60:40;
+ /* де стоять фасади: потрібно і деталям, і кресленням */
+ var face;
+ if(komod){
+  var from=k===0?0:sec.x-t/2,to=k===m-1?Wc:sec.x+sw+t/2;
+  face={x:x+from+gap/2,w:Math.floor(to-from-gap),y:cD,boxZ:30};
+ }else face={x:x+sec.x+p.drawer.frontLess/2,w:Math.floor(sw-p.drawer.frontLess),y:inD-t,boxZ:20};
+ face.len=len;face.less=less;sec.face=face;
+ /* фасади однієї висоти — один рядок; інші висоти мають свій, щоб ручні зміни не переплутались */
+ var hs=[],count={};
+ st.list.forEach(function(d){if(!count[d.h]){count[d.h]=0;hs.push(d.h);}count[d.h]++;});
+ var ats=hs.map(function(h,i){return "c"+c+"k"+k+(i?"h"+h:"");});
+ hs.forEach(function(h,i){add(10,face.w,h,t,count[h],"body","all",komod?"накладний фасад":"фасад усередині секції",ats[i]);});
+ if(!len)warn("Корпус замілкий для напрямних шухляд ("+at+"). Збільште глибину або задайте коротші напрямні.");
+ else{
+  hs.forEach(function(h,i){
+   add(11,len,h-less,t,2*count[h],"body",true,"під напрямні "+len+" мм",ats[i]);
+   add(12,boxW-2*t,h-less,t,2*count[h],"body",true,"передня й задня",ats[i]);
+  });
+  add(13,boxW,len,mat.backT,st.n,"back",false,"ХДФ, прибити знизу","c"+c+"k"+k);
+ }
+ R.drawers.push({c:c,k:k,n:st.n,len:len,w:boxW});
+ if(rodZ.length&&st.list.some(function(d){return d.z<rodZ[0]&&rodZ[0]-d.z-d.h<600;}))warn("Штанга над шухлядами занадто низько ("+at+"): вішаки впиратимуться в полицю.");
+}
+
+/* антресоль над корпусом */
+function calcTopBox(K,c,G){
+ var mat=K.mat,t=K.t,ah=K.ah,Wc=K.Wc,Hc=K.Hc,R=K.R,add=K.add;
+ var car=G.car,x=G.x,lt=G.lt,rt=G.rt,sides=G.sides,openW=G.openW,secW=G.secW,xs=G.xs,m=G.m,cD=G.cD;
+ var a="a"+c,note="антресоль";
+ add(1,ah,cD,t,sides,"body",true,note,a);
+ add(2,Math.floor(openW),cD,t,1,"body",true,note,a);
+ add(3,Math.floor(openW),cD,t,1,"body",true,note,a);
+ add(4,ah-2*t,cD,t,m-1,"body",true,note,a);
+ if(car.back)add(8,ah,Math.floor(Wc),mat.backT,1,"back",false,"ХДФ, антресоль",a);
+ R.tops.push({c:c,x:x,z:Hc,width:Wc,height:ah,lt:lt,rt:rt,openW:openW,secW:secW,xs:xs,m:m,cD:cD,door:null});
+}
+
+/* розсувні двері купе */
+function calcSlidingDoors(K){
+ var p=K.p,niche=K.niche,kupe=K.kupe,mode=K.mode,side=K.side,Hc=K.Hc,R=K.R,warn=K.warn,add=K.add;
  if(kupe){
   var k2=p.doors.count,ov=p.doors.overlap,ded=doorDeductOf(p),wide=mode==="wide";
   var spans=wide?[{w:niche?p.niche.W-2*side:p.size.W,h:Hc}]:R.carcasses.map(function(cc){return mode==="inside"?{w:cc.openW,h:cc.openH}:{w:cc.width,h:cc.height};});
@@ -818,13 +863,19 @@ function calc(p){
   var board=p.doors.frame==="board";
   R.doors.forEach(function(d,i){
    if(board)add(6,d.h,d.w,p.doors.insertT,d.count,"door","all","без рамки; перевірте під свої ролики","c"+i);
-   else add(6,Math.round(d.h-p.doors.cutH),Math.round(d.w-p.doors.cutW),p.doors.insertT,d.count,"door",false,p.doors.cutH||p.doors.cutW?"вставка в рамку":"розмір дверей; вставку звірте з профілем","c"+i);
+   else add(6,Math.round(d.h-p.doors.cutH),Math.round(d.w-p.doors.cutW),p.doors.insertT,d.count,"door",false,p.doors.cutH||
+     p.doors.cutW?"вставка в рамку":"розмір дверей; вставку звірте з профілем","c"+i);
    if(d.w>1000)warn("Двері дуже широкі ("+d.w+" мм). Вони важкі й можуть деформуватись.");
    if(!(d.w>0)||!(d.h>0))warn("Двері не виходять за такими розмірами.");
   });
   if(p.doors.tracks>k2)warn("Доріжок більше, ніж дверей. Зменште кількість доріжок.");
  }else R.doors=[];
  if(kupe)drawerDoorWarns(p,R).forEach(warn);
+}
+
+/* розпашні двері на петлях */
+function calcSwingDoors(K){
+ var p=K.p,t=K.t,n=K.n,legs=K.legs,R=K.R,warn=K.warn,add=K.add;
  if(p.type==="hinged")R.carcasses.forEach(function(cc,c){
   if(!(cc.width>0&&cc.height>0))return;
   var d=cc.tiers,at="корпус "+(c+1),many=(p.hinged.tiers||[]).length>1;
@@ -833,7 +884,8 @@ function calc(p){
   d.warn.forEach(warn);
   d.leaves.forEach(function(lf,i){
    doorSizes(lf,function(w,qty,n){
-    add(6,lf.h,w,t,qty,"body","all","розпашні"+(many?", ярус "+(lf.tier+1):"")+"; петлі (центр від низу дверей): "+hingePlaces(lf.h).join(", "),"c"+c+(lf.one?"k"+lf.keys[0]:(lf.tier?"t"+lf.tier:""))+(n?"d"+n:""));
+    add(6,lf.h,w,t,qty,"body","all","розпашні"+(many?", ярус "+(lf.tier+1):"")+"; петлі (центр від низу дверей): "+hingePlaces(lf.h).join(", "),"c"+c+
+      (lf.one?"k"+lf.keys[0]:(lf.tier?"t"+lf.tier:""))+(n?"d"+n:""));
     if(w>600)warn("Двері "+w+" мм ширші за 600 мм ("+at+"): петлі можуть не витримати. Додайте ще одні.");
     if(w<200)warn("Двері дуже вузькі: "+w+" мм ("+at+").");
    });
@@ -841,26 +893,41 @@ function calc(p){
   if(d.z+legs<0)warn("Двері виходять нижче підлоги. Збільште «Низ дверей від підлоги».");
   if(d.z+d.h>cc.height+1)warn("Двері вищі за корпус на "+Math.round(d.z+d.h-cc.height)+" мм: перевірте, чи є над ним місце.");
   if(d.flipped)warn("З цього боку дверей немає боковини чи стінки для петель ("+at+"): змініть бік петель.");
-  if(d.clash)warn("На одній стінці двері з обох боків ("+at+"): потрібні напівнакладні петлі, а отвори під планки можуть збігтися.");
+  if(d.clash)warn("На одній стінці двері з обох боків ("+at+"): отвори під планки петель можуть збігтися, перевірте в присадках.");
   if(d.loose&&!d.flipped&&d.leaves.length)warn("Середнім дверям нема на що кріпити петлі ("+at+"): змініть кількість дверей або додайте перегородку.");
-  if(cc.sections.some(function(s){return s.drawers>0;}))warn("Шухляди за розпашними дверима: беріть петлі з відкриванням на 165° або залиште вставку з боку петель, щоб шухляда не зачепила двері.");
+  if(!p.hinged.wide&&(cc.free?R.drawers.some(function(x){return x.c===c;}):cc.sections.some(function(s){return s.drawers>0;
+    })))warn("Шухляди за розпашними дверима: беріть петлі з відкриванням на 165° або залиште вставку з боку петель, щоб шухляда не зачепила двері.");
  });
+}
 
  /* дверцята антресолі завжди на петлях */
+function calcTopDoors(K){
+ var p=K.p,t=K.t,n=K.n,kupe=K.kupe,gap=K.gap,off=K.off,R=K.R,add=K.add;
  if(p.top.doors&&(kupe||p.type==="hinged"))R.tops.forEach(function(T){
-  var d=hingedDoors({hinged:{count:null,gap:gap,h:null,bottom:null}},{width:T.width,height:T.height,off:0,sections:new Array(T.m),walls:[0].concat(T.xs.slice(1).map(function(v){return v-t/2;}),[T.width]),t:t},0);
+  var d=hingedDoors({hinged:{count:null,gap:gap,h:null,bottom:null}},{width:T.width,height:T.height,off:0,sections:new Array(T.m),
+    walls:[0].concat(T.xs.slice(1).map(function(v){return v-t/2;}),[T.width]),t:t},0);
   if(!(d.w>0&&d.h>100))return;
   T.door=d;
   doorSizes(d,function(w,qty,n){add(6,d.h,w,t,qty,"body","all","антресоль; петлі (центр від низу дверцят): "+hingePlaces(d.h).join(", "),"a"+T.c+(n?"d"+n:""));});
  });
+}
+
+/* чи підніметься корпус у ніші; що змінюється без боковин */
+function calcChecks(K){
+ var p=K.p,niche=K.niche,noSides=K.noSides,Hc=K.Hc,D=K.D,warn=K.warn;
  /* корпус збирають лежачи й підіймають: діагональ боковини має пройти під стелею ніші */
  var diag=Math.round(Math.sqrt(Hc*Hc+D*D));
- if(niche&&Hc>0&&D>0&&diag>=p.niche.H)warn("Діагональ корпусу "+diag+" мм більша за висоту ніші "+Math.round(p.niche.H)+" мм: зібраний лежачи корпус не підняти. Збирайте його стоячи на місці або збільште зазор зверху.");
+ if(niche&&Hc>0&&D>0&&diag>=p.niche.H)warn("Діагональ корпусу "+diag+" мм більша за висоту ніші "+Math.round(p.niche.H)+
+   " мм: зібраний лежачи корпус не підняти. Збирайте його стоячи на місці або збільште зазор зверху.");
  if(noSides){
   warn("Без боковин полиці тримаються на стінах: заміряйте ширину ніші внизу, посередині й угорі.");
   if(p.type==="hinged")warn("Без боковин крайнім дверям нема на що кріпити петлі: потрібні боковини або планки на стінах.");
  }
+}
 
+/* свої деталі, сортування, крайка, чи влазить у лист, поради */
+function calcFinish(K){
+ var p=K.p,mat=K.mat,t=K.t,R=K.R,warn=K.warn,add=K.add,order=K.order;
  var maxL=mat.sheetL-2*mat.trim,maxW=mat.sheetW-2*mat.trim;
  /* свої деталі нумеруються після останньої розрахункової */
  var first=R.pulls.length?15:R.drawers.length?14:10;
@@ -882,8 +949,7 @@ function calc(p){
  /* поради не рахуються як зауваження: видно в «Перевірці» */
  var tips=komodTips(p,R);
  if(tips)warn(TIPS_WARN);
- R.tips=!tips&&komodAnchor(p,R)?[ANCHOR_TIP]:[];
- return R;
+ R.tips=(!tips&&komodAnchor(p,R)?[ANCHOR_TIP]:[]).concat(fitTips(p,R));
 }
 /* ---- Прогин полиць, стійкість комода, вага. Норми: посібник З. Дячуна, ч. 2 (НОРМИ.md) ---- */
 /* навантаження, кг на м² полиці (табл. 6.14) */
@@ -1272,7 +1338,9 @@ function hardware(p,r){
   if(!slides[d.len]){slides[d.len]=0;lens.push(d.len);}
   slides[d.len]++;
  });
- lens.forEach(function(len){add("slide","Напрямні "+(nPull?"для шухляд і висувних полиць ":"для шухляд ")+len+" мм, комплект",slides[len],"кулькові, по "+fmtMm(p.drawer.gap)+" мм з боку");});
+ var sk=p.drawer.kind,sKey="slide"+(sk==="soft"?"Soft":sk==="roller"?"Roller":""),sName=sk==="soft"?", з доводчиком":sk==="roller"?", роликові":"";
+ lens.forEach(function(len){add(sKey,"Напрямні "+(nPull?"для шухляд і висувних полиць ":"для шухляд ")+len+" мм, комплект"+
+   sName,slides[len],(sk==="roller"?"роликові":"кулькові")+", по "+fmtMm(p.drawer.gap)+" мм з боку"+(sk==="roller"?"; зазор і отвори звірте з паспортом":""));});
  add("handle","Ручка для шухляди",nDr,"перевірте, щоб не впиралась у двері");
  add("confirmat","Конфірмат (євровинт)",conf,"з'єднання корпусу"+(p.base.kind==="plinth"?" й цоколя":""));
  add("support","Полицетримач",r.nShelves*4,"по 4 на полицю");
@@ -1295,11 +1363,11 @@ function hardware(p,r){
    add("track","Напрямна нижня, доріжок: "+p.doors.tracks,spans[len],"довжина "+len+" мм",spans[len]*len/1000);
   });
  }
- var hinges=0,leaves=0;
- (p.type==="hinged"?r.doors:[]).concat(r.tops.map(function(T){return T.door;})).forEach(function(d){if(d)(d.leaves||[d]).forEach(function(lf){if(lf.w>0&&lf.h>100){hinges+=lf.count*hingeCount(lf.h);leaves+=lf.count;}});});
- if(leaves){
-  add("hinge","Петля з чашкою Ø35",hinges,"накладна; кількість за висотою дверей");
-  add("doorHandle","Ручка на двері",leaves,"");
+ var hg=hingeRows(p,r);
+ if(hg.leaves){
+  hg.rows.forEach(function(x){add(x.key,x.name,x.qty,x.note+"; кількість за висотою дверей");});
+  if(p.hinged.kind==="push")add("pushLatch","Штовхач (відкривання натиском)",hg.leaves,"по одному на двері");
+  else add("doorHandle","Ручка на двері",hg.leaves,"");
  }
  return out;
 }
@@ -1424,7 +1492,7 @@ function hingedDoors(p,cc,legs){
  /* петлі прикручують лише там, де під краєм дверей є боковина чи перегородка */
  var tol=cc.walls?Math.max(9,(cc.t||18)/2)+1:0.5;
  function wallAt(x){for(var q=0;q<walls.length;q++)if(Math.abs(walls[q]-x)<=tol)return q;return -1;}
- var out={h:Math.round(h),z:z,span:W,gap:gap,sides:[],ws:[],xs:[],walls:[],can:[],loose:false};
+ var out={m:m,h:Math.round(h),z:z,span:W,gap:gap,sides:[],ws:[],xs:[],walls:[],can:[],loose:false};
  function door(x,w,left,right,preferRight){
   var side=(preferRight&&right>=0)||(left<0&&right>=0)?"r":left>=0?"l":"r",at=side==="l"?left:right;
   if(at<0)out.loose=true;
@@ -1491,7 +1559,7 @@ function doorEach(out,set){
    }
    parts.forEach(function(q){
     var s=set[q[0]]||{},side=s.side||o.side||lf.sides[j],at=lf.can[j][side==="l"?0:1];
-    var d={tier:lf.tier,count:1,gap:gap,w:w,h:q[2],z:q[1],ws:[w],xs:[lf.xs[j]],sides:[side],walls:[at],can:[lf.can[j]],keys:[q[0]],loose:at<0,one:true};
+    var d={m:lf.m,tier:lf.tier,count:1,gap:gap,w:w,h:q[2],z:q[1],ws:[w],xs:[lf.xs[j]],sides:[side],walls:[at],can:[lf.can[j]],keys:[q[0]],loose:at<0,one:true};
     if(s.off){out.ghosts.push(d);return;}
     if(at<0&&side!==lf.sides[j])out.flipped=true;
     list.push(d);
@@ -1549,6 +1617,57 @@ function doorSizes(d,f){
  var list=[];
  d.ws.forEach(function(w){var x=list.filter(function(q){return q[0]===w;})[0];if(x)x[1]++;else list.push([w,1]);});
  list.forEach(function(q,i){f(q[0],q[1],i);});
+}
+/* ---- Вибір петель і напрямних: назви, фурнітура, поради. Розміри деталей вибір не міняє ---- */
+var HINGE_KINDS=["std","soft","push"],SLIDE_KINDS=["ball","soft","roller"];
+var ROLLER_MAX=600,SOFT_MIN=300; /* припущення: ширша шухляда важка для роликів; коротших із доводчиком мало */
+/* чи є шухляди за цими дверима, з боку петель */
+function behindDrawers(p,r,c,cc,door,j){
+ var at=door.walls[j];if(at<0)return false;
+ var left=door.sides[j]==="l",list=[];
+ if(cc.free){
+  /* у вільному поділі місця не мають номерів секцій: дивимось, чи фасад упритул до краю з петлями */
+  var hx=left?door.xs[j]:door.xs[j]+door.ws[j];
+  r.drawers.forEach(function(d){if(d.c===c&&d.face&&Math.abs((left?d.face.x:d.face.x+d.face.w)-hx)<=p.material.t+20)list=list.concat(d.dl);});
+ }else{var sec=cc.sections[left?at:at-1];list=sec&&sec.dl||[];}
+ return list.some(function(d){return d.z<door.z+door.h&&d.z+d.h>door.z;});
+}
+/* петлі за видами: накладна чи напівнакладна (двері на перегородці) і 165° біля шухляд */
+function hingeRows(p,r){
+ var rows={},order=[],leaves=0,kind=p.hinged.kind;
+ function count(door,c,cc){
+  if(!(door.w>0&&door.h>100))return;
+  door.walls.forEach(function(at,j){
+   var half=at>0&&at<door.m,wide=!!(p.hinged.wide&&cc&&behindDrawers(p,r,c,cc,door,j));
+   var key="hinge"+(half?"Half":"")+(wide?"Wide":"")+(kind==="soft"?"Soft":kind==="push"?"Push":"");
+   if(!rows[key]){
+    rows[key]={key:key,qty:0,name:"Петля з чашкою Ø35, "+(half?"напівнакладна":"накладна")+(wide?", 165°":"")+(kind==="soft"?", з доводчиком":kind==="push"?", під натиск (без пружини)":""),
+     note:half?"двері на перегородці":"двері на боковині"};
+    order.push(key);
+   }
+   rows[key].qty+=hingeCount(door.h);leaves++;
+  });
+ }
+ if(p.type==="hinged")r.carcasses.forEach(function(cc,c){(cc.tiers&&cc.tiers.leaves||[]).forEach(function(lf){count(lf,c,cc);});});
+ r.tops.forEach(function(T){if(T.door)count(T.door,T.c,null);});
+ return {rows:order.map(function(k){return rows[k];}),leaves:leaves};
+}
+/* поради лише тоді, коли є про що: однакова порада на кожній шафі нічого не каже */
+function fitTips(p,r){
+ var out=[],doors=hingeRows(p,r).leaves>0,kind=p.drawer.kind;
+ var slides=r.drawers.filter(function(d){return d.len;}).concat(r.pulls);
+ if(doors&&p.hinged.kind==="push")out.push("Можна, але: під натиск двері не матимуть доводчика, а на фасаді лишатимуться сліди пальців.");
+ if(slides.length){
+  if(kind==="roller"){
+   if(slides.some(function(d){return d.w>ROLLER_MAX;}))out.push("Не варто: роликові напрямні під шухляду, ширшу за "+ROLLER_MAX+" мм. Візьміть кулькові.");
+   else out.push("Можна, але: роликові напрямні не висувають шухляду повністю й не тримають важкого.");
+  }
+  if(kind==="soft"&&slides.some(function(d){return d.len<SOFT_MIN;}))out.push("Напрямні з доводчиком "+Math.min.apply(null,slides.map(function(d){return d.len;
+    }))+" мм є не в усіх: перевірте в постачальника, перш ніж різати.");
+  if(doors&&p.hinged.kind==="soft"&&kind!=="soft")out.push("Краще так: на дверях доводчик уже є, візьміть і напрямні з доводчиком.");
+  if(doors&&p.hinged.kind==="std"&&kind==="soft")out.push("Краще так: шухляди з доводчиком, візьміть і петлі з доводчиком.");
+ }
+ return out;
 }
 /* ---- Вільний поділ: ніша ділиться полицею (h) або стінкою (v) скільки треба ---- */
 /* Вузол: s — заданий просвіт уздовж поділу батька (null: порівну), m — дошка над/праворуч рухома,
@@ -1964,7 +2083,8 @@ function moveFill(p,r,kind,from,to,z){
 function addFill(p,r,kind,to,z){
  var dr=r.carcasses[to.c].sections[to.k],zs=dr.z.slice(),rz=dr.rodZ.slice();
  var res=placeIn(p,r.carcasses[to.c],to.k,kind,zs,rz,z);
- if(res.ok){if(dr.dl.length&&p.type!=="komod")pinSection(p,r,to.c,to.k);var fx=dr.fx.slice();if(kind==="shelf")fx.splice(zs.indexOf(res.z),0,!!p.shelfFix);freezeSection(p.carcasses[to.c].sections[to.k],zs,rz,fx);}
+ if(res.ok){if(dr.dl.length&&p.type!=="komod")pinSection(p,r,to.c,to.k);var fx=dr.fx.slice();if(kind==="shelf")fx.splice(zs.indexOf(res.z),0,!!p.shelfFix);
+   freezeSection(p.carcasses[to.c].sections[to.k],zs,rz,fx);}
  return res;
 }
 function removeFill(p,r,kind,at){
@@ -1984,7 +2104,9 @@ function fixShelf(p,r,at,on){
 }
 
 /* готові набори наповнення однієї секції: скільки полиць, штанг і шухляд */
-var TEMPLATES=[["hang","Під вішаки",1,1],["hang2","Дві штанги",1,2],["shelves","Під речі",5,0],["mix","Змішана",3,1],["chest","Комод",2,0,3],["hall","Передпокій",3,0,0,[250,480,1850]],["linen","Білизна",6,0],["shoes","Взуття",8,0],["hangdr","Вішаки й шухляди",1,1,3],["kid","Дитяча",3,1,2,[1200,1600,2000],[1100]],["empty","Порожня",0,0]];
+var TEMPLATES=[["hang","Під вішаки",1,1],["hang2","Дві штанги",1,2],["shelves","Під речі",5,0],["mix","Змішана",3,1],["chest","Комод",2,0,3],["hall",
+  "Передпокій",3,0,0,[250,480,1850]],["linen","Білизна",6,0],["shoes","Взуття",8,0],["hangdr","Вішаки й шухляди",1,1,3],["kid","Дитяча",3,1,2,[1200,1600,2000],
+  [1100]],["empty","Порожня",0,0]];
 function applyTemplate(p,c,k,name){
  var sec=p.carcasses[c]&&p.carcasses[c].sections[k];if(!sec)return;
  TEMPLATES.forEach(function(x){
@@ -1993,7 +2115,8 @@ function applyTemplate(p,c,k,name){
  });
 }
 /* приклад для щойно вибраного типу: ширина, висота, набори секцій */
-var EXAMPLES={kupe:[1800,2400,["hang","shelves"]],hinged:[1200,2200,["hang","shelves"]],open:[1500,2100,["hall","shelves","hang"]],shelving:[700,2000,["shelves"]],komod:[800,850,[]],tumba:[800,600,[1,1]],antresol:[1200,450,[0,0]]};
+var EXAMPLES={kupe:[1800,2400,["hang","shelves"]],hinged:[1200,2200,["hang","shelves"]],open:[1500,2100,["hall","shelves","hang"]],shelving:[700,2000,
+  ["shelves"]],komod:[800,850,[]],tumba:[800,600,[1,1]],antresol:[1200,450,[0,0]]};
 /* наповнення секцій: назва набору, число полиць або власні поля секції */
 function fillSections(p,list){
  if(list.length>1)resizeProject(p,1,list.length);
@@ -2077,7 +2200,8 @@ function resetPart(p,ids){ids.forEach(function(id){delete p.over[id];});}
 function cleanExtra(x){
  if(!x||!sizeOk(x.L)||!sizeOk(x.W))return null;
  var qty=Math.round(Number(x.qty));
- return {id:typeof x.id==="string"&&x.id?x.id.slice(0,40):newId(),name:String(x.name||"Своя деталь").slice(0,60),L:Math.round(x.L),W:Math.round(x.W),qty:qty>0?Math.min(qty,200):1,mat:["body","door","back"].indexOf(x.mat)>=0?x.mat:"body",edges:cleanEdges(x.edges)};
+ return {id:typeof x.id==="string"&&x.id?x.id.slice(0,40):newId(),name:String(x.name||"Своя деталь").slice(0,60),L:Math.round(x.L),W:Math.round(x.W),
+   qty:qty>0?Math.min(qty,200):1,mat:["body","door","back"].indexOf(x.mat)>=0?x.mat:"body",edges:cleanEdges(x.edges)};
 }
 function addExtra(p,x){var c=cleanExtra(x);if(c&&p.extra.length<100)p.extra.push(c);return c;}
 function removeExtra(p,id){p.extra=p.extra.filter(function(x){return x.id!==id;});}
@@ -2149,7 +2273,6 @@ function drawerPlace(p,cc,sec,list,h,want){
  var snap=near.filter(function(v){return Math.abs(v-want)<=60&&free(v);}).sort(function(a,b){return Math.abs(a-want)-Math.abs(b-want);})[0];
  return snap!==undefined?snap:freePlace(Math.round(want),busy,lo,hi,1);
 }
-function drawerCount(p,r,at){return r.carcasses[at.c].sections[at.k].dl.length;}
 /* комод: на яке місце знизу стане фасад, низ якого тягнуть на висоту z */
 function komodIndex(list,z){var i=0;while(i<list.length&&list[i].z+list[i].h/2<z)i++;return i;}
 function komodHeights(sec){return sec.dl.map(function(d){return d.h;});}
@@ -2265,7 +2388,10 @@ function estimate(p,r,groups,lay,prices){
   if(h.key==="track")track+=h.m;
   else hw[h.key]={name:h.name,qty:(hw[h.key]?hw[h.key].qty:0)+h.qty};
  });
- ["confirmat","support","rodHolder","leg","roller","slide","handle","hinge","doorHandle","bracket"].forEach(function(k){if(hw[k])add(k,k==="slide"?"Напрямні для шухляд, комплект":hw[k].name,hw[k].qty,"шт.");});
+ /* петлі й напрямні мають кілька видів: кожен зі своєю ціною */
+ var order=["confirmat","support","rodHolder","leg","roller","slide","slideSoft","slideRoller","handle"];
+ Object.keys(hw).forEach(function(k){if(k.indexOf("hinge")===0)order.push(k);});
+ order.concat(["pushLatch","doorHandle","bracket"]).forEach(function(k){if(hw[k])add(k,k.indexOf("slide")===0?hw[k].name.replace(/ \d+ мм,/,","):hw[k].name,hw[k].qty,"шт.");});
  add("track","Напрямні (верх і низ)",ceil1(track),"м");
  if(p.type==="kupe"&&p.doors.frame==="frame")add("profile","Рамка з профілю на двері",r.doors.reduce(function(a,d){return a+d.count;},0),"двері");
  var materials=money(rows.reduce(function(a,x){return a+x.sum;},0));
@@ -2390,7 +2516,8 @@ function drill(p,r){
     a=tops.xs[k]-t/2-tops.lt;
     holeSpread(an,tops.cD).forEach(function(y){addHole(at1,"conf",a,y,"наскрізь");addHole(at2,"conf",a,y,"наскрізь");});
    }
-   if(tops.door)plates({d:tops.door,sides:tops.door.sides,count:tops.door.count,sections:m,put:function(at,z,y,face){var side=at===0||at===m;addHole(aw[at],"plate",side?z:z-t,y,side?"внутрішня":face);}},aw);
+   if(tops.door)plates({d:tops.door,sides:tops.door.sides,count:tops.door.count,sections:m,put:function(at,z,y,face){var side=at===0||at===m;
+     addHole(aw[at],"plate",side?z:z-t,y,side?"внутрішня":face);}},aw);
    aw.forEach(function(w){if(w)all.push([w,c]);});
    all.push([at1,c],[at2,c]);
   }
@@ -2455,7 +2582,8 @@ function drill(p,r){
     });
    });
   }
-  if(p.type==="hinged"&&r.doors[c])(r.doors[c].leaves||[]).forEach(function(lf){plates({d:lf,sides:lf.sides,count:lf.count,sections:m,put:function(at,z,y,face){wallHole(at,"plate",z,y,face);}},walls);});
+  if(p.type==="hinged"&&r.doors[c])(r.doors[c].leaves||[]).forEach(function(lf){plates({d:lf,sides:lf.sides,count:lf.count,sections:m,put:function(at,z,y,face){
+    wallHole(at,"plate",z,y,face);}},walls);});
   walls.forEach(function(w){if(w)all.push([w,c]);});
   all.push([top,c],[bottom,c]);
   topDrill();
@@ -2532,7 +2660,8 @@ function sheetSvg(sheet,gid,si,mode,up,px){
  function rot(b,t){return t?' transform="rotate(-90 '+(b.x+b.w/2)+' '+(b.y+b.h/2)+')"':'';}
  s+='<defs><pattern id="'+pid+'" width="70" height="70" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="70" height="70" fill="#EEF1EC"/><line x1="0" y1="0" x2="0" y2="70" stroke="#A8B1A9" stroke-width="14"/></pattern></defs>';
  s+='<rect x="0" y="0" width="'+W+'" height="'+H+'" fill="#E3E7E2" stroke="#22272B" stroke-width="'+(full?1.5/sc:16)+'"/>';
- if(S.trim>0&&full){var tb=box({x:S.trim,y:S.trim,L:SL-2*S.trim,w:SW-2*S.trim});s+='<rect x="'+tb.x+'" y="'+tb.y+'" width="'+tb.w+'" height="'+tb.h+'" fill="none" stroke="#C93C28" stroke-width="'+1/sc+'" stroke-dasharray="'+4/sc+' '+3/sc+'"/>';}
+ if(S.trim>0&&full){var tb=box({x:S.trim,y:S.trim,L:SL-2*S.trim,w:SW-2*S.trim});s+='<rect x="'+tb.x+'" y="'+tb.y+'" width="'+tb.w+'" height="'+tb.h+
+   '" fill="none" stroke="#C93C28" stroke-width="'+1/sc+'" stroke-dasharray="'+4/sc+' '+3/sc+'"/>';}
  offOf(sheet).forEach(function(o){
   var b=box(o);s+='<rect x="'+b.x+'" y="'+b.y+'" width="'+b.w+'" height="'+b.h+'" fill="url(#'+pid+')"/>';
   if(!full)return;
@@ -2559,7 +2688,8 @@ function sheetSvg(sheet,gid,si,mode,up,px){
    s+='<line x1="'+(-R*(q%500?0.22:0.42))+'" y1="'+q+'" x2="0" y2="'+q+'" stroke="#22272B" stroke-width="'+line+'"/>';
    if(q&&q%step===0&&q<H-300)s+='<text transform="translate('+(-R*0.5)+' '+(q-R*0.08)+') rotate(-90)" style="font:600 '+fs*0.85+'px var(--fb)">'+q+'</text>';
   }
-  s+='<text x="'+W+'" y="'+(-R*0.5)+'" text-anchor="end" style="font:700 '+fs*0.85+'px var(--fb)">'+W+'</text><text transform="translate('+(-R*0.5)+' '+H+') rotate(-90)" style="font:700 '+fs*0.85+'px var(--fb)">'+H+'</text>';
+  s+='<text x="'+W+'" y="'+(-R*0.5)+'" text-anchor="end" style="font:700 '+fs*0.85+'px var(--fb)">'+W+'</text><text transform="translate('+(-R*0.5)+' '+H+
+    ') rotate(-90)" style="font:700 '+fs*0.85+'px var(--fb)">'+H+'</text>';
  }
  var left=full?R:m;
  return '<svg data-g="'+gid+'" data-s="'+si+'"'+(up&&mode==="big"?' data-up="1"':'')+' viewBox="'+(-left)+' '+(-left)+' '+(W+left+m)+' '+(H+left+m)+'" xmlns="http://www.w3.org/2000/svg">'+s+'</svg>';
@@ -2570,7 +2700,8 @@ function renderSheets(){
  var len=(Lay[cur.g]||[]).length;
  if(!len){cur=list.length?{g:list[0].g,s:0}:{g:M.groups[0].id,s:0};}
  else cur.s=Math.max(0,Math.min(cur.s,len-1));
- M.groups.forEach(function(g){h+='<div class="sumline"><b>'+g.label+':</b> '+sheetCount(g.id)+' лист(и), з запасом '+S.reserve+'%: <b>'+sheetsRes(g.id)+'</b> (лист '+S.sheetL+'×'+S.sheetW+' мм)</div>';});
+ M.groups.forEach(function(g){h+='<div class="sumline"><b>'+g.label+':</b> '+sheetCount(g.id)+' лист(и), з запасом '+S.reserve+'%: <b>'+sheetsRes(g.id)+
+   '</b> (лист '+S.sheetL+'×'+S.sheetW+' мм)</div>';});
  var lost=[];
  M.groups.forEach(function(g){g.items.forEach(function(i){var s="№"+i.pos+" ("+i.L+"×"+i.w+")";if(!fitsSheet(P,i)&&lost.indexOf(s)<0)lost.push(s);});});
  if(lost.length)h+='<p class="sumline"><b>Не вмістились на лист:</b> '+lost.join(", ")+'. Їх немає в розкрої й кошторисі.</p>';
@@ -2578,7 +2709,8 @@ function renderSheets(){
  h+='<div class="strip noprint" id="strip">';
  list.forEach(function(e){
   var on=e.g===cur.g&&e.s===cur.s;
-  h+='<button class="thumb'+(on?" on":"")+'" data-go="'+e.g+'|'+e.s+'"'+(on?' aria-current="true"':'')+'>'+sheetSvg(e.sh,e.g,e.s,"thumb",false,132)+'Лист '+sheetNo(e.g,e.s)+'<small>'+matName(e.g)+', '+fillPct(e.sh)+'%</small></button>';
+  h+='<button class="thumb'+(on?" on":"")+'" data-go="'+e.g+'|'+e.s+'"'+(on?' aria-current="true"':'')+'>'+sheetSvg(e.sh,e.g,e.s,"thumb",false,132)+'Лист '+
+    sheetNo(e.g,e.s)+'<small>'+matName(e.g)+', '+fillPct(e.sh)+'%</small></button>';
  });
  h+='</div>';
  var sheet=(Lay[cur.g]||[])[cur.s];
@@ -2602,7 +2734,9 @@ function openPieceMenu(x,y,g){
  pm={g:g.getAttribute("data-g"),s:+g.getAttribute("data-s"),i:+g.getAttribute("data-i")};
  var sh=Lay[pm.g]&&Lay[pm.g][pm.s],it=sh&&sh[pm.i];
  if(!it){pm=null;return;}
- $("ctx").innerHTML='<div class="hd"><b>№'+it.pos+' '+(partByPos(it.pos)?esc(partByPos(it.pos).name):"")+'</b><div>'+it.L+' × '+it.w+' мм'+(it.rot?', повернуто':'')+'</div></div>'+(S.grain&&!it.rot?'<div class="small" style="padding:6px 10px">Декор з напрямком: повертати не можна.</div>':'<button data-act="rotpiece">'+(it.rot?'Повернути назад':'Повернути на 90°')+'</button>');
+ $("ctx").innerHTML='<div class="hd"><b>№'+it.pos+' '+(partByPos(it.pos)?esc(partByPos(it.pos).name):"")+'</b><div>'+it.L+' × '+it.w+' мм'+
+   (it.rot?', повернуто':'')+'</div></div>'+(S.grain&&!it.rot?'<div class="small" style="padding:6px 10px">Декор з напрямком: повертати не можна.</div>':'<button data-act="rotpiece">'+
+   (it.rot?'Повернути назад':'Повернути на 90°')+'</button>');
  placeMenu(x,y);
 }
 function isFree(others,x,y,L,w){
@@ -2781,7 +2915,8 @@ document.addEventListener("pointerup",function(ev){
  var d=drag,armed=d.hold.armed();dropDrag();
  if(!d.moved){
   /* затиснув і відпустив пальцем: меню повороту */
-  if(d.type!=="mouse"&&armed){renderSheets();var g=document.querySelector('.pcg[data-g="'+d.gid+'"][data-s="'+d.s+'"][data-i="'+Lay[d.gid][d.s].indexOf(d.it)+'"]');if(g){swallowClick();openPieceMenu(ev.clientX,ev.clientY,g);}}
+  if(d.type!=="mouse"&&armed){renderSheets();var g=document.querySelector('.pcg[data-g="'+d.gid+'"][data-s="'+d.s+'"][data-i="'+Lay[d.gid][d.s].indexOf(d.it)+
+    '"]');if(g){swallowClick();openPieceMenu(ev.clientX,ev.clientY,g);}}
   else if(d.type==="mouse")renderSheets();
   return;
  }
@@ -2799,7 +2934,7 @@ document.addEventListener("pointercancel",function(ev){
  if(armed)renderSheets();
 });
 
-/* ---- Креслення спереду й збоку, меню деталі, перетягування полиць ---- */
+/* ---- Креслення спереду (розміри, деталі, ручки) ---- */
 var hidden={},hiddenPos={},onlyUid=null,hlPos=null,selUid=null,selPos=null;
 
 function rectZ(x,z0,w,h,pos,uid,cls,Y){
@@ -2807,8 +2942,12 @@ function rectZ(x,z0,w,h,pos,uid,cls,Y){
  return '<rect class="part p'+pos+(cls?" "+cls:"")+'" data-uid="'+uid+'" data-pos="'+pos+'" x="'+x+'" y="'+Y(z0+h)+'" width="'+w+'" height="'+h+'"/>';
 }
 function badge(x,z,pos,uid,Y){return '<g class="part badge" data-uid="'+uid+'" data-pos="'+pos+'"><circle cx="'+x+'" cy="'+Y(z)+'" r="40"/><text x="'+x+'" y="'+Y(z)+'">'+pos+'</text></g>';}
-function hd(x1,x2,y,txt,below){return '<g class="dim"><line x1="'+x1+'" y1="'+y+'" x2="'+x2+'" y2="'+y+'"/><line x1="'+x1+'" y1="'+(y-25)+'" x2="'+x1+'" y2="'+(y+25)+'"/><line x1="'+x2+'" y1="'+(y-25)+'" x2="'+x2+'" y2="'+(y+25)+'"/><text class="tx" text-anchor="middle" x="'+(x1+x2)/2+'" y="'+(below?y+75:y-20)+'">'+txt+'</text></g>';}
-function vd(y1,y2,x,txt,right){return '<g class="dim"><line x1="'+x+'" y1="'+y1+'" x2="'+x+'" y2="'+y2+'"/><line x1="'+(x-25)+'" y1="'+y1+'" x2="'+(x+25)+'" y2="'+y1+'"/><line x1="'+(x-25)+'" y1="'+y2+'" x2="'+(x+25)+'" y2="'+y2+'"/><text class="tx" dominant-baseline="central" text-anchor="'+(right?"start":"end")+'" x="'+(right?x+30:x-30)+'" y="'+(y1+y2)/2+'">'+txt+'</text></g>';}
+function hd(x1,x2,y,txt,below){return '<g class="dim"><line x1="'+x1+'" y1="'+y+'" x2="'+x2+'" y2="'+y+'"/><line x1="'+x1+'" y1="'+(y-25)+'" x2="'+x1+'" y2="'+
+  (y+25)+'"/><line x1="'+x2+'" y1="'+(y-25)+'" x2="'+x2+'" y2="'+(y+25)+'"/><text class="tx" text-anchor="middle" x="'+(x1+x2)/2+'" y="'+(below?y+75:y-20)+'">'+
+  txt+'</text></g>';}
+function vd(y1,y2,x,txt,right){return '<g class="dim"><line x1="'+x+'" y1="'+y1+'" x2="'+x+'" y2="'+y2+'"/><line x1="'+(x-25)+'" y1="'+y1+'" x2="'+(x+25)+
+  '" y2="'+y1+'"/><line x1="'+(x-25)+'" y1="'+y2+'" x2="'+(x+25)+'" y2="'+y2+'"/><text class="tx" dominant-baseline="central" text-anchor="'+
+  (right?"start":"end")+'" x="'+(right?x+30:x-30)+'" y="'+(y1+y2)/2+'">'+txt+'</text></g>';}
 function legRects(x,w,h,Y0){
  if(!(h>0))return "";
  var s="",at=w>1000?[40,w/2-30,w-100]:[40,w-100];
@@ -2891,7 +3030,9 @@ function frontSvg(full){
     lv.sort(function(a,b){return a[0]-b[0];});lv.push([Hc-t,Hc]);
     for(q=0;q<lv.length;q++){
      var top=lv[q][0],gap=top-prev;
-     if(gap>40)s+='<g class="dim gp"><line x1="'+gx+'" y1="'+Y(prev)+'" x2="'+gx+'" y2="'+Y(top)+'"/><line x1="'+(gx-16)+'" y1="'+Y(prev)+'" x2="'+(gx+16)+'" y2="'+Y(prev)+'"/><line x1="'+(gx-16)+'" y1="'+Y(top)+'" x2="'+(gx+16)+'" y2="'+Y(top)+'"/><text class="txs" text-anchor="end" dominant-baseline="central" x="'+(gx-26)+'" y="'+Y((prev+top)/2)+'">'+Math.round(gap)+'</text></g>';
+     if(gap>40)s+='<g class="dim gp"><line x1="'+gx+'" y1="'+Y(prev)+'" x2="'+gx+'" y2="'+Y(top)+'"/><line x1="'+(gx-16)+'" y1="'+Y(prev)+'" x2="'+(gx+16)+
+       '" y2="'+Y(prev)+'"/><line x1="'+(gx-16)+'" y1="'+Y(top)+'" x2="'+(gx+16)+'" y2="'+Y(top)+
+       '"/><text class="txs" text-anchor="end" dominant-baseline="central" x="'+(gx-26)+'" y="'+Y((prev+top)/2)+'">'+Math.round(gap)+'</text></g>';
      prev=Math.max(prev,lv[q][1]);
     }
     if(sec.z.length&&c===0&&k===0)s+=badge(sx+Ws/2,sec.z[0]+45,5,"sh0_0_0",Y);
@@ -2923,7 +3064,9 @@ function frontSvg(full){
   if(!full){s+='<rect class="doorthin" x="'+d.x+'" y="'+Y(d.z+d.h)+'" width="'+Math.max(d.w,0)+'" height="'+Math.max(d.h,0)+'"/>';return;}
   s+=rectZ(d.x,d.z,d.w,d.h,6,d.uid,"door",Y)+badge(d.x+d.w/2,d.z+d.h*0.55,6,d.uid,Y);
   /* чашки петель: видно, з якого боку відчиняється */
-  if(d.side&&d.h>200)s+=withPart(d.uid,6,knob(d.side==="l"?d.x+d.w-45:d.x+45,d.z+d.h/2,18,Math.min(160,d.h/3),Y)+'<g class="holes">'+hingePlaces(d.h).map(function(v){return '<circle class="cup" cx="'+(d.side==="l"?d.x+22.5:d.x+d.w-22.5)+'" cy="'+Y(d.z+v)+'" r="17.5"/>';}).join("")+'</g>');
+  if(d.side&&d.h>200)s+=withPart(d.uid,6,(P.hinged.kind==="push"?"":knob(d.side==="l"?d.x+d.w-45:d.x+45,d.z+d.h/2,18,Math.min(160,d.h/3),Y))+
+    '<g class="holes">'+hingePlaces(d.h).map(function(v){return '<circle class="cup" cx="'+(d.side==="l"?d.x+22.5:d.x+d.w-22.5)+'" cy="'+Y(d.z+v)+'" r="17.5"/>';
+    }).join("")+'</g>');
  });
  if(full&&V.showDoors&&P.type==="hinged")s+=doorGhosts(Y);
  if(!full)return '<svg viewBox="-30 -30 '+(W+60)+' '+(H+60)+'">'+s+'</svg>';
@@ -2968,7 +3111,8 @@ function doorGhosts(Y){
  (R.doors||[]).forEach(function(d,c){
   (d.ghosts||[]).forEach(function(g){
    var x=R.carcasses[c].x+g.xs[0],uid=doorUid(c,g.keys[0]);
-   s+='<g class="part doorghost" data-uid="'+uid+'" data-pos="6"><rect x="'+x+'" y="'+Y(g.z+g.h)+'" width="'+g.w+'" height="'+g.h+'"/>'+(g.w>=200&&g.h>=200?'<text text-anchor="middle" x="'+(x+g.w/2)+'" y="'+Y(g.z+g.h*0.22)+'">без дверей</text>':"")+'</g>';
+   s+='<g class="part doorghost" data-uid="'+uid+'" data-pos="6"><rect x="'+x+'" y="'+Y(g.z+g.h)+'" width="'+g.w+'" height="'+g.h+'"/>'+(g.w>=200&&
+     g.h>=200?'<text text-anchor="middle" x="'+(x+g.w/2)+'" y="'+Y(g.z+g.h*0.22)+'">без дверей</text>':"")+'</g>';
   });
  });
  return s;
@@ -3027,7 +3171,8 @@ function doorMenu(uid){
  }
  if(half){
   var low=doorFind(c,key.replace(/.$/,"0"));
-  if(low)h+='<label class="fld menufld"><span>Висота нижніх дверей, мм</span><div><input type="number" inputmode="numeric" id="doorH" value="'+Math.round(low.h)+'"></div></label>'+b("split","Задати висоту");
+  if(low)h+='<label class="fld menufld"><span>Висота нижніх дверей, мм</span><div><input type="number" inputmode="numeric" id="doorH" value="'+
+    Math.round(low.h)+'"></div></label>'+b("split","Задати висоту");
   h+=b("join","Об\u2019єднати в одні");
  }else if(!q.gone&&q.h-q.d.gap>=2*HALF_MIN)h+=b("half","Поділити на верхні й нижні");
  return h+'<hr><button data-act="doorStep">Налаштування всіх дверей</button>';
@@ -3045,15 +3190,20 @@ function doorAction(v){
  V.fresh=false;closeMenu();selUid=null;drawMsg("");commit();
 }
 
+/* ---- Палітра «тягни на креслення», вид збоку й під кутом ---- */
 /* коробка з деталями: звідси тягнуть на креслення */
 function paletteHtml(){
  if(freeMode()){
   /* у вільному поділі кнопка діє на те відділення, якого торкнуться */
   var tools=[["shelf","Полиця"],["wall","Стінка"]].concat(noRods(P.type)?[]:[["rod","Штанга"]],[["drawer","Шухляда"],["pull","Висувна полиця"]]);
-  return '<span>'+(addKind?"Тепер торкніться місця в шафі (ще раз по кнопці: скасувати).":"Додати: торкніться кнопки, потім місця в шафі.")+'</span>'+tools.map(function(x){return '<button type="button" class="pal pal-'+x[0]+'" data-new="'+x[0]+'" aria-pressed="'+(addKind===x[0])+'">'+x[1]+'</button>';}).join("");
+  return '<span>'+(addKind?"Тепер торкніться місця в шафі (ще раз по кнопці: скасувати).":"Додати: торкніться кнопки, потім місця в шафі.")+'</span>'+
+    tools.map(function(x){return '<button type="button" class="pal pal-'+x[0]+'" data-new="'+x[0]+'" aria-pressed="'+(addKind===x[0])+'">'+x[1]+'</button>';
+    }).join("");
  }
  var list=[["shelf","Полиця"]].concat(noRods(P.type)?[]:[["rod","Штанга"]],[["drawer","Шухляда"]]);
- return '<span>'+(addKind?"Тепер торкніться місця в шафі (ще раз по кнопці: скасувати).":"Додати: торкніться кнопки, потім місця в шафі, або перетягніть.")+'</span>'+list.map(function(x){return '<button type="button" class="pal pal-'+x[0]+'" data-new="'+x[0]+'" aria-pressed="'+(addKind===x[0])+'">'+x[1]+'</button>';}).join("")+(P.type==="komod"?"":'<button type="button" data-a="freeStart">Ділити шафу вільно</button>');
+ return '<span>'+(addKind?"Тепер торкніться місця в шафі (ще раз по кнопці: скасувати).":"Додати: торкніться кнопки, потім місця в шафі, або перетягніть.")+
+   '</span>'+list.map(function(x){return '<button type="button" class="pal pal-'+x[0]+'" data-new="'+x[0]+'" aria-pressed="'+(addKind===x[0])+'">'+x[1]+
+   '</button>';}).join("")+(P.type==="komod"?"":'<button type="button" data-a="freeStart">Ділити шафу вільно</button>');
 }
 /* додавання дотиком: вибрана деталь чекає на місце */
 var addKind=null;
@@ -3067,7 +3217,8 @@ function placeNew(to,z){
  update();
 }
 function sizeHandle(kind,x,y,w,h){
- return '<rect class="sizegrip" x="'+(x-w/2)+'" y="'+(y-h/2)+'" width="'+w+'" height="'+h+'" rx="30"/><rect class="resize" data-kind="'+kind+'" x="'+(x-120)+'" y="'+(y-120)+'" width="240" height="240"/>';
+ return '<rect class="sizegrip" x="'+(x-w/2)+'" y="'+(y-h/2)+'" width="'+w+'" height="'+h+'" rx="30"/><rect class="resize" data-kind="'+kind+'" x="'+(x-120)+
+   '" y="'+(y-120)+'" width="240" height="240"/>';
 }
 /* яке поле міняє вушко: ніша чи сам виріб */
 function sizeKey(kind){return (P.niche.on?"niche":"size")+(kind==="sizeW"?".W":".H");}
@@ -3080,10 +3231,13 @@ function wallShape(uid,pos,cls,x0,depth,z0,z1,nh,nd,holes,Y){
  var x1=x0+depth,d=nd>0&&nh>0?"M"+x0+","+Y(z1)+" H"+x1+" V"+Y(z0)+" H"+(x0+nd)+" V"+Y(z0+nh)+" H"+x0+" Z":"M"+x0+","+Y(z1)+" H"+x1+" V"+Y(z0)+" H"+x0+" Z";
  var h='<g class="part p'+pos+(cls?" "+cls:"")+'" data-uid="'+uid+'" data-pos="'+pos+'"><path d="'+d+'"/><g class="holes">';
  h+='<line class="pin" x1="'+(x0+37)+'" y1="'+Y(z0+150)+'" x2="'+(x0+37)+'" y2="'+Y(z1-150)+'"/><line class="pin" x1="'+(x1-37)+'" y1="'+Y(z0+150)+'" x2="'+(x1-37)+'" y2="'+Y(z1-150)+'"/>';
- if(holes){var hn=confirmatsPerJoint(depth),i,t=P.material.t;for(i=0;i<hn;i++){var x=x0+50+i*(depth-100)/(hn-1);h+='<circle class="conf" cx="'+x+'" cy="'+Y(z0+t/2)+'" r="9"/><circle class="conf" cx="'+x+'" cy="'+Y(z1-t/2)+'" r="9"/>';}}
+ if(holes){var hn=confirmatsPerJoint(depth),i,t=P.material.t;for(i=0;i<hn;i++){var x=x0+50+i*(depth-100)/(hn-1);
+   h+='<circle class="conf" cx="'+x+'" cy="'+Y(z0+t/2)+'" r="9"/><circle class="conf" cx="'+x+'" cy="'+Y(z1-t/2)+'" r="9"/>';}}
  return h+"</g></g>";
 }
-function sectionList(){var out=[];R.carcasses.forEach(function(cc,c){if(cc.free){var cols=freeColumns(cc);cols.forEach(function(sec,k){out.push({c:c,k:k,cc:cc,sec:sec,m:cols.length});});}cc.sections.forEach(function(sec,k){out.push({c:c,k:k,cc:cc,sec:sec});});});return out;}
+function sectionList(){var out=[];R.carcasses.forEach(function(cc,c){if(cc.free){var cols=freeColumns(cc);
+  cols.forEach(function(sec,k){out.push({c:c,k:k,cc:cc,sec:sec,m:cols.length});});}cc.sections.forEach(function(sec,k){out.push({c:c,k:k,cc:cc,sec:sec});});});
+  return out;}
 function renderSide(){
  var list=sectionList(),g=Math.min(Math.max(0,V.sideSec),list.length-1),cur2=list[g];
  var t=P.material.t,H=P.niche.on?P.niche.H:P.size.H,Dc=depthOf(P),legs=R.legs,Y=function(z){return H-legs-z;},j;
@@ -3092,7 +3246,8 @@ function renderSide(){
  var c=cur2.c,k=cur2.k,cc=cur2.cc,sec=cur2.sec,off=cc.off,m=cur2.m||cc.sections.length;
  var x0=cc.back?P.material.backT:0,cD=cc.cD,inD=cc.innerD,nh=R.notch.h,nd=R.notch.d;
  var leftUid=k===0?"s"+c+"L":"p"+c+"_"+(k-1),leftPos=k===0?1:4,rightUid=k===m-1?"s"+c+"R":"p"+c+"_"+k,rightPos=k===m-1?1:4;
- function wall(uid,pos,cls,holes){if(pos===1&&!(uid.slice(-1)==="L"?cc.lt:cc.rt))return "";return pos===1?wallShape(uid,pos,cls,x0,cD,0,cc.height,nh,nd,holes,Y):wallShape(uid,pos,cls,x0,inD,off+t,cc.height-t,Math.max(0,nh-off-t),nd,holes,Y);}
+ function wall(uid,pos,cls,holes){if(pos===1&&!(uid.slice(-1)==="L"?cc.lt:cc.rt))return "";return pos===1?wallShape(uid,pos,cls,x0,cD,0,cc.height,nh,nd,holes,
+   Y):wallShape(uid,pos,cls,x0,inD,off+t,cc.height-t,Math.max(0,nh-off-t),nd,holes,Y);}
  var s='<rect class="niche" x="0" y="0" width="'+D+'" height="'+H+'"/>';
  if(P.base.notch.on&&P.base.notch.h>0&&nd>0)s+='<rect class="plinth" x="0" y="'+(H-P.base.notch.h)+'" width="'+nd+'" height="'+P.base.notch.h+'"/>';
  if(cc.back)s+=rectZ(0,nh,P.material.backT,cc.height-nh,8,"bk"+c,"",Y);
@@ -3183,7 +3338,7 @@ function isoBoxes(){
  if(V.showDoors&&(R.doors&&R.doors.length||R.tops.length)){
   var tr=Math.max(1,P.doors.tracks),step=doorDepthOf(P)/tr,th=P.doors.insertT,hung=P.type==="hinged";
   doorRects().forEach(function(d){
-   function handle(y){if(d.side&&d.h>200){var kh=Math.min(160,d.h/3);add(6,d.uid,(d.side==="l"?d.x+d.w-45:d.x+45)-9,y,d.z+(d.h-kh)/2,18,20,kh,"knob");}}
+   function handle(y){if(d.side&&d.h>200&&P.hinged.kind!=="push"){var kh=Math.min(160,d.h/3);add(6,d.uid,(d.side==="l"?d.x+d.w-45:d.x+45)-9,y,d.z+(d.h-kh)/2,18,20,kh,"knob");}}
    if(d.top){add(6,d.uid,d.x,d.top.cD+1,d.z,d.w,t,d.h,"door");handle(d.top.cD+1+t);return;}
    var m=/^d(\d+)_(\d+)/.exec(d.uid),cc=R.carcasses[+m[1]],from=P.doors.mode==="inside"?cc.innerD:cc.cD;
    if(hung){add(6,d.uid,d.x,cc.cD+1,d.z,d.w,t,d.h,"door");handle(cc.cD+1+t);return;}
@@ -3207,7 +3362,8 @@ function renderIso(){
   var top=path([[b.x,b.y,z1],[x1,b.y,z1],[x1,y1,z1],[b.x,y1,z1]]);
   var n=b.notch,side=path(n?[[sx,b.y+n.d,b.z],[sx,y1,b.z],[sx,y1,z1],[sx,b.y,z1],[sx,b.y,b.z+n.h],[sx,b.y+n.d,b.z+n.h]]:[[sx,b.y,b.z],[sx,y1,b.z],[sx,y1,z1],[sx,b.y,z1]]);
   /* верх світліший, бік темніший: так видно об'єм */
-  s+='<g class="'+(b.cls==="leg"?"leg":"part p"+b.pos+(b.cls?" "+b.cls:""))+'" data-uid="'+b.uid+'" data-pos="'+b.pos+'">'+front+'/>'+top+'/>'+top+' class="lit"/>'+side+'/>'+side+' class="shade"/></g>';
+  s+='<g class="'+(b.cls==="leg"?"leg":"part p"+b.pos+(b.cls?" "+b.cls:""))+'" data-uid="'+b.uid+'" data-pos="'+b.pos+'">'+front+'/>'+top+'/>'+top+
+    ' class="lit"/>'+side+'/>'+side+' class="shade"/></g>';
  });
  /* не менше, ніж займала б шафа 1500×2000: малий виріб лишається малим, стоїть унизу */
  var vw=Math.max(hi[0]-lo[0]+80,1800),vh=Math.max(hi[1]-lo[1]+80,2700);
@@ -3246,20 +3402,25 @@ function fillMenuHtml(uid){
   var cc=R.carcasses[+wm[1]],l=cc&&cc.sections[+wm[2]],rt=cc&&cc.sections[+wm[2]+1];
   if(!rt)return "";
   var wide=Math.round(l.w+rt.w+P.material.t),sag=shelfSags(P,wide)?Math.round(shelfSag(wide,P.material.t,shelfLoad(P))):0;
-  return '<div class="small menunote">Секції зіллються в одну, '+wide+' мм. Лишиться наповнення лівої (якщо вона порожня, то правої).'+(sag?' Полиця вийде '+wide+' мм і прогнеться приблизно на '+sag+' мм.':'')+'</div><button data-act="delWall" data-v="'+wm[1]+'_'+wm[2]+'">Прибрати перегородку</button><hr>';
+  return '<div class="small menunote">Секції зіллються в одну, '+wide+' мм. Лишиться наповнення лівої (якщо вона порожня, то правої).'+(sag?' Полиця вийде '+
+    wide+' мм і прогнеться приблизно на '+sag+' мм.':'')+'</div><button data-act="delWall" data-v="'+wm[1]+'_'+wm[2]+'">Прибрати перегородку</button><hr>';
  }
  var dr=drawerAt(uid);
  if(dr){
   var ds=R.carcasses[dr.c]&&R.carcasses[dr.c].sections[dr.k],one=ds&&ds.dl[dr.j];
   if(!one)return "";
-  return '<label class="fld menufld"><span>Висота фасаду, мм</span><div><input type="number" inputmode="numeric" id="fillH" value="'+one.h+'"></div></label><button data-act="setFill">Задати висоту</button><button data-act="delDrawer">Прибрати шухляду</button><hr>';
+  return '<label class="fld menufld"><span>Висота фасаду, мм</span><div><input type="number" inputmode="numeric" id="fillH" value="'+one.h+
+    '"></div></label><button data-act="setFill">Задати висоту</button><button data-act="delDrawer">Прибрати шухляду</button><hr>';
  }
  if(/^tr\d+_\d+_\d+$/.test(uid||""))return '<div class="small menunote">Нерухома полиця на межі дверей. Щоб прибрати чи пересунути, змініть яруси в кроці «Двері».</div><hr>';
  var a=fillAt(uid);if(!a)return "";
  var sec=R.carcasses[a.c]&&R.carcasses[a.c].sections[a.k],z=sec&&(a.kind==="rod"?sec.rodZ:sec.z)[a.j];
  if(z===undefined)return "";
  var fix=a.kind!=="rod"&&sec.fx[a.j];
- return (a.kind==="rod"?"":'<button data-act="fixShelf" data-v="'+(fix?0:1)+'">'+(fix?"Зробити рухомою":"Зробити нерухомою")+'</button>')+'<label class="fld menufld"><span>Висота від підлоги, мм</span><div><input type="number" inputmode="numeric" id="fillH" value="'+(z+R.legs)+'"></div></label><button data-act="setFill">Поставити на цю висоту</button><button data-act="delFill">'+(a.kind==="rod"?"Прибрати штангу":"Прибрати полицю")+'</button><hr>';
+ return (a.kind==="rod"?"":'<button data-act="fixShelf" data-v="'+(fix?0:1)+'">'+(fix?"Зробити рухомою":"Зробити нерухомою")+'</button>')+
+   '<label class="fld menufld"><span>Висота від підлоги, мм</span><div><input type="number" inputmode="numeric" id="fillH" value="'+(z+R.legs)+
+   '"></div></label><button data-act="setFill">Поставити на цю висоту</button><button data-act="delFill">'+(a.kind==="rod"?"Прибрати штангу":"Прибрати полицю")+
+   '</button><hr>';
 }
 /* дотик по порожньому місцю секції: що й на яку висоту додати */
 function openAddMenu(x,y,svg){
@@ -3273,7 +3434,10 @@ function openAddMenu(x,y,svg){
  /* просвіт, куди торкнулись: між найближчими полицями */
  var t=P.material.t,sg=cc.sections[at.k],lo=cc.off+t,hi=cc.height-t;
  sg.z.concat(sg.tier,sg.covers).forEach(function(q){if(q+t<=z)lo=Math.max(lo,q+t);else if(q>z)hi=Math.min(hi,q);});
- $("ctx").innerHTML='<div class="hd"><b>Корпус '+(at.c+1)+', секція '+(at.k+1)+'</b><div>Висота від підлоги: '+(z+R.legs)+' мм</div></div><div class="small menunote">'+fitsText(hi-lo,sg.w,cc.innerD)+'</div><button data-act="addShelf">Додати полицю</button>'+(noRods(P.type)?"":'<button data-act="addRod">Додати штангу</button>')+(templatesFor(P.type).length?'<hr><div class="hd">Готовий набір на всю секцію</div>':"")+templatesFor(P.type).map(function(x){return '<button data-act="tpl" data-v="'+x[0]+'">'+x[1]+'</button>';}).join("");
+ $("ctx").innerHTML='<div class="hd"><b>Корпус '+(at.c+1)+', секція '+(at.k+1)+'</b><div>Висота від підлоги: '+(z+R.legs)+
+   ' мм</div></div><div class="small menunote">'+fitsText(hi-lo,sg.w,cc.innerD)+'</div><button data-act="addShelf">Додати полицю</button>'+
+   (noRods(P.type)?"":'<button data-act="addRod">Додати штангу</button>')+(templatesFor(P.type).length?'<hr><div class="hd">Готовий набір на всю секцію</div>':"")+
+   templatesFor(P.type).map(function(x){return '<button data-act="tpl" data-v="'+x[0]+'">'+x[1]+'</button>';}).join("");
  placeMenu(x,y);return true;
 }
 /* дії меню над полицями й штангами; повертає false, якщо дія не з них */
@@ -3318,15 +3482,19 @@ function openPartMenu(x,y,uid,pos){
  if(door){var dm=$("ctx");dm.innerHTML=door;dm.hidden=false;dm.className="dock";dm.style.left="";dm.style.top="";return;}
  var p=partByPos(pos),sh=fillAt(uid);
  /* рухомі й нерухомі полиці мають один номер, але різні рядки в списку */
- if(pos===5&&R){var want=sh&&sh.kind==="shelf"&&R.carcasses[sh.c].sections[sh.k].fx[sh.j]||/^tr/.test(uid)?"Полиця (нерухома)":PART_NAMES[5];p=R.parts.filter(function(q){return q.pos===5&&q.name===want;})[0]||p;}
+ if(pos===5&&R){var want=sh&&sh.kind==="shelf"&&R.carcasses[sh.c].sections[sh.k].fx[sh.j]||/^tr/.test(uid)?"Полиця (нерухома)":PART_NAMES[5];
+   p=R.parts.filter(function(q){return q.pos===5&&q.name===want;})[0]||p;}
  var h='<div class="hd"><b>№'+pos+' '+(p&&pos===5?p.name:PART_NAMES[pos])+'</b>',info="";
  if(p){h+='<div>'+p.L+(p.W!==null?' × '+p.W:'')+' мм'+(p.th!==null?', '+f(p.th)+' мм завтовшки':'')+', у списку '+p.qty+' шт.</div>';
   info='<div class="small">'+edgeText(p)+(holesText(pos)?'<br>'+holesText(pos):'')+'</div>';}
- h+='</div>'+fillMenuHtml(uid)+'<button data-act="hide">Приховати'+(pos===10?" фасад":pos===11?" коробку":"")+'</button><details class="moreacts"><summary>Ще</summary>'+info+'<button data-act="hidepos">Приховати всі такі самі</button><button data-act="only">Показати лише цю</button><button data-act="same">Підсвітити такі самі</button><button data-act="all">Показати все</button></details>';
+ h+='</div>'+fillMenuHtml(uid)+'<button data-act="hide">Приховати'+(pos===10?" фасад":pos===11?" коробку":"")+
+   '</button><details class="moreacts"><summary>Ще</summary>'+info+
+   '<button data-act="hidepos">Приховати всі такі самі</button><button data-act="only">Показати лише цю</button><button data-act="same">Підсвітити такі самі</button><button data-act="all">Показати все</button></details>';
  var m=$("ctx");m.innerHTML=h;m.hidden=false;m.className="dock";m.style.left="";m.style.top="";
 }
 function openAreaMenu(x,y){
- $("ctx").innerHTML='<button data-act="all">Показати все</button><hr><button data-act="toggleDoors">'+(V.showDoors?"Сховати двері":"Показати двері")+'</button><button data-act="toggleHoles">'+(V.showHoles?"Сховати отвори":"Показати отвори")+'</button>';
+ $("ctx").innerHTML='<button data-act="all">Показати все</button><hr><button data-act="toggleDoors">'+(V.showDoors?"Сховати двері":"Показати двері")+
+   '</button><button data-act="toggleHoles">'+(V.showHoles?"Сховати отвори":"Показати отвори")+'</button>';
  placeMenu(x,y);
 }
 function applyView(){
@@ -3357,7 +3525,8 @@ function fillUid(kind,c,k,j){
 }
 function grabRect(kind,c,k,j,x,y,w,h){
  if(!(w>0)||h<=0)return "";
- return '<rect class="grab grab-'+kind+'" data-kind="'+kind+'" data-uid="'+fillUid(kind,c,k,j)+'" data-pos="'+KIND_POS[kind]+'" data-c="'+c+'" data-k2="'+k+'" data-j="'+j+'" x="'+x+'" y="'+y+'" width="'+w+'" height="'+(h||90)+'"/>';
+ return '<rect class="grab grab-'+kind+'" data-kind="'+kind+'" data-uid="'+fillUid(kind,c,k,j)+'" data-pos="'+KIND_POS[kind]+'" data-c="'+c+'" data-k2="'+k+
+   '" data-j="'+j+'" x="'+x+'" y="'+y+'" width="'+w+'" height="'+(h||90)+'"/>';
 }
 function sectionAt(x){
  var t=P.material.t,c,k;
@@ -3687,7 +3856,8 @@ function freeGrabs(cc,c,Y){
  cc.free.boards.forEach(function(b){
   var up=b.dir==="h",x=cc.x+b.x,uid=freeBoardUid(c,b),top=Y(b.z+b.h);
   var w=up?b.w:90,h=up?90:b.h;
-  if(w>0&&h>0)s+='<rect class="grab grab-'+(up?"board":"wall")+'" data-kind="board" data-uid="'+uid+'" data-pos="'+(up?5:4)+'" data-c="'+c+'" x="'+(up?x:x+t/2-45)+'" y="'+(up?top+t/2-45:top)+'" width="'+w+'" height="'+h+'"/>';
+  if(w>0&&h>0)s+='<rect class="grab grab-'+(up?"board":"wall")+'" data-kind="board" data-uid="'+uid+'" data-pos="'+(up?5:4)+'" data-c="'+c+'" x="'+(up?x:x+
+    t/2-45)+'" y="'+(up?top+t/2-45:top)+'" width="'+w+'" height="'+h+'"/>';
  });
  return s;
 }
@@ -3731,7 +3901,8 @@ function freeInput(id,label,value){return '<label class="fld menufld"><span>'+la
 function freeCellHtml(at){
  var q=freeCell(at);if(!q)return "";
  V.free={c:at.c,path:at.path,w:Math.round(q.w),h:Math.round(q.h)};
- var h='<div class="small menunote">'+fitsText(q.h,q.w,R.carcasses[at.c].innerD)+'</div>'+'<div class="row2">'+freeButton("split:h","Поділити полицею")+freeButton("split:v","Поділити стінкою")+'</div>'+
+ var h='<div class="small menunote">'+fitsText(q.h,q.w,R.carcasses[at.c].innerD)+'</div>'+'<div class="row2">'+freeButton("split:h","Поділити полицею")+
+   freeButton("split:v","Поділити стінкою")+'</div>'+
   '<div class="row2">'+freeInput("freeW","Ширина",V.free.w)+freeInput("freeH","Висота",V.free.h)+'</div>'+freeButton("size","Задати розмір");
  var tree=P.carcasses[at.c].tree;
  if(at.path!==""&&(freeLocked(at.c,at.path,"w")||freeLocked(at.c,at.path,"h")))h+=freeButton("even","Поділити порівну з сусідніми");
@@ -3839,7 +4010,7 @@ function freeEmpty(){
  P.carcasses.forEach(function(car){car.tree=freeLeaf();});
  addKind=null;V.fresh=false;resetView();drawMsg("");commit();
 }
-/* ---- «Мої проєкти», кроки, списки ---- */
+/* ---- «Мої замовлення» та спільні дрібниці (кнопка, назва типу) ---- */
 function plural(n,a,b,c){var m=n%10,h=n%100;return m===1&&h!==11?a:m>=2&&m<=4&&(h<12||h>14)?b:c;}
 function partsTotal(r){return r.parts.reduce(function(a,p){return a+(p.mat?p.qty:0);},0);}
 function whenText(ms){
@@ -3851,16 +4022,22 @@ function whenText(ms){
 function btn(a,label,extra,on){return '<button type="button" data-a="'+a+'"'+(on?' class="on" aria-pressed="true"':'')+(extra||"")+'>'+label+'</button>';}
 
 function typeName(t){return t==="tumba"?"Тумба":t==="antresol"?"Антресоль":t==="komod"?"Комод":t==="kupe"?"Шафа-купе":t==="hinged"?"Шафа з дверима":t==="open"?"Відкрита шафа":"Стелаж";}
-var TYPE_CARDS=[["kupe","Шафа-купе","з розсувними дверима"],["hinged","Шафа з дверима","розпашні двері на петлях"],["komod","Комод","низький, із шухлядами й накладними фасадами"],["open","Відкрита шафа","штанги й полиці без дверей: передпокій, гардеробна"],["shelving","Стелаж","полиці без дверей"],["tumba","Тумба","низька, з дверцятами, на ніжках"],["antresol","Антресоль","окрема шафка під стелею"]];
+var TYPE_CARDS=[["kupe","Шафа-купе","з розсувними дверима"],["hinged","Шафа з дверима","розпашні двері на петлях"],["komod","Комод",
+  "низький, із шухлядами й накладними фасадами"],["open","Відкрита шафа","штанги й полиці без дверей: передпокій, гардеробна"],["shelving","Стелаж",
+  "полиці без дверей"],["tumba","Тумба","низька, з дверцятами, на ніжках"],["antresol","Антресоль","окрема шафка під стелею"]];
 function productRow(it){
  var p=store.get(it.id);if(!p)return "";
  var keep=P,keepR=R;P=p;R=calc(p);
  var thumb=frontSvg(false),facts=typeName(p.sub||p.type)+", "+f(overall().W)+"×"+f(overall().H)+" мм, деталей "+partsTotal(R);
  P=keep;R=keepR;
  var id=' data-id="'+esc(it.id)+'"';
- var h='<div class="proj" data-a="open"'+id+'><div class="mini">'+thumb+'</div><div><button type="button" class="plink" data-a="open"'+id+'><b>'+(p.room?esc(p.room)+" · ":"")+esc(it.name)+'</b></button><div class="small">'+facts+'. Змінено '+whenText(it.updated)+'</div></div><div class="row">'+btn("more","⋯",id+' aria-label="Інші дії" aria-expanded="'+(V.expanded===it.id)+'"',V.expanded===it.id)+'</div>';
+ var h='<div class="proj" data-a="open"'+id+'><div class="mini">'+thumb+'</div><div><button type="button" class="plink" data-a="open"'+id+'><b>'+
+   (p.room?esc(p.room)+" · ":"")+esc(it.name)+'</b></button><div class="small">'+facts+'. Змінено '+whenText(it.updated)+'</div></div><div class="row">'+
+   btn("more","⋯",id+' aria-label="Інші дії" aria-expanded="'+(V.expanded===it.id)+'"',V.expanded===it.id)+'</div>';
  if(V.expanded===it.id){
-  h+='<div class="more row"><label class="fld"><span>Назва</span><input type="text" data-rename="'+esc(it.id)+'" value="'+esc(it.name)+'"></label>'+btn("copy","Копія",id)+btn("export","Зберегти у файл",id)+(V.confirmDel===it.id?'<span>Точно видалити?</span>'+btn("delyes","Так, видалити",id)+btn("delno","Ні",id):btn("del","Видалити",id))+'</div>';
+  h+='<div class="more row"><label class="fld"><span>Назва</span><input type="text" data-rename="'+esc(it.id)+'" value="'+esc(it.name)+'"></label>'+
+    btn("copy","Копія",id)+btn("export","Зберегти у файл",id)+(V.confirmDel===it.id?'<span>Точно видалити?</span>'+btn("delyes","Так, видалити",id)+
+    btn("delno","Ні",id):btn("del","Видалити",id))+'</div>';
  }
  return h+'</div>';
 }
@@ -3868,25 +4045,38 @@ function renderProjects(){
  var h="";
  store.orders().forEach(function(o){
   var id=' data-id="'+esc(o.id)+'"',open=V.expanded===o.id;
-  h+='<section class="order"><div class="row ohead"><h2 id="on'+esc(o.id)+'">'+esc(o.name)+'</h2>'+(o.items.length?btn("order","Разом по замовленню",id):"")+btn("more","⋯",id+' aria-label="Дії із замовленням" aria-expanded="'+open+'"',open)+'<button type="button" class="q noprint" data-a="help" data-id="orders" aria-label="Підказка: замовлення">?</button></div>';
-  if(open)h+='<div class="more row"><label class="fld"><span>Назва замовлення</span><input type="text" data-rename-order="'+esc(o.id)+'" value="'+esc(o.name)+'"></label>'+btn("orderCopy","Копія",id)+btn("orderExport","Зберегти у файл",id)+(V.confirmDel===o.id?'<span>Видалити з усіма виробами?</span>'+btn("orderDelYes","Так, видалити",id)+btn("delno","Ні",id):btn("del","Видалити",id))+'</div>';
-  if(V.naming===o.id)h+='<div class="row"><label class="fld newname"><span>Назва замовлення</span><input type="text" id="newName" data-rename-order="'+esc(o.id)+'" value="" maxlength="80" placeholder="наприклад, Квартира Петренка"></label></div>';
+  h+='<section class="order"><div class="row ohead"><h2 id="on'+esc(o.id)+'">'+esc(o.name)+'</h2>'+(o.items.length?btn("order","Разом по замовленню",id):"")+
+    btn("more","⋯",id+' aria-label="Дії із замовленням" aria-expanded="'+open+'"',open)+
+    '<button type="button" class="q noprint" data-a="help" data-id="orders" aria-label="Підказка: замовлення">?</button></div>';
+  if(open)h+='<div class="more row"><label class="fld"><span>Назва замовлення</span><input type="text" data-rename-order="'+esc(o.id)+'" value="'+esc(o.name)+
+    '"></label>'+btn("orderCopy","Копія",id)+btn("orderExport","Зберегти у файл",id)+(V.confirmDel===o.id?'<span>Видалити з усіма виробами?</span>'+
+    btn("orderDelYes","Так, видалити",id)+btn("delno","Ні",id):btn("del","Видалити",id))+'</div>';
+  if(V.naming===o.id)h+='<div class="row"><label class="fld newname"><span>Назва замовлення</span><input type="text" id="newName" data-rename-order="'+
+    esc(o.id)+'" value="" maxlength="80" placeholder="наприклад, Квартира Петренка"></label></div>';
   o.items.forEach(function(it){h+=productRow(it);});
   h+=btn("add","＋ Додати виріб",id+' aria-expanded="'+(V.adding===o.id)+'"',V.adding===o.id);
-  if(V.adding===o.id)h+='<div class="row"><b>Виберіть тип виробу</b><button type="button" class="q noprint" data-a="help" data-id="types" aria-label="Підказка: типи виробів">?</button></div><div class="opts">'+TYPE_CARDS.map(function(c){return '<button type="button" class="opt" data-a="addType" data-v="'+c[0]+'"'+id+'><b>'+c[1]+'</b><small>'+c[2]+'</small></button>';}).join("")+'</div><div class="row"><b>Або готовий:</b>'+PRESETS.map(function(s){return '<button type="button" data-a="addType" data-v="'+s[0]+'"'+id+'>'+s[1]+'</button>';}).join("")+'</div>';
+  if(V.adding===o.id)h+='<div class="row"><b>Виберіть тип виробу</b><button type="button" class="q noprint" data-a="help" data-id="types" aria-label="Підказка: типи виробів">?</button></div><div class="opts">'+
+    TYPE_CARDS.map(function(c){return '<button type="button" class="opt" data-a="addType" data-v="'+c[0]+'"'+id+'><b>'+c[1]+'</b><small>'+c[2]+'</small></button>';
+    }).join("")+'</div><div class="row"><b>Або готовий:</b>'+PRESETS.map(function(s){return '<button type="button" data-a="addType" data-v="'+s[0]+'"'+id+'>'+s[1]+
+    '</button>';}).join("")+'</div>';
   h+='</section>';
  });
  renderNews();
  $("projects").innerHTML=h||'<p class="small">Замовлень ще немає. Натисніть «＋ Нове замовлення».</p>';
 }
 
+/* ---- Кроки складання виробу (ліва панель): поля, двері, наповнення ---- */
 /* поле з підписом і поясненням; auto: порожнє поле означає «порахувати самому» */
 function num(k,label,value,unit,hint,auto){
- return '<label class="fld"><span>'+label+'</span><div><input type="number" inputmode="decimal" step="any" data-k="'+k+'"'+(auto!==undefined?' data-auto="1" placeholder="'+auto+'"':'')+' value="'+(value===null?"":value)+'">'+(unit?'<i>'+unit+'</i>':'')+'</div>'+(hint?'<small>'+hint+'</small>':'')+'</label>';
+ return '<label class="fld"><span>'+label+'</span><div><input type="number" inputmode="decimal" step="any" data-k="'+k+'"'+
+   (auto!==undefined?' data-auto="1" placeholder="'+auto+'"':'')+' value="'+(value===null?"":value)+'">'+(unit?'<i>'+unit+'</i>':'')+'</div>'+(hint?'<small>'+hint+
+   '</small>':'')+'</label>';
 }
 function check(k,label,on,hint){return '<label class="chk"><input type="checkbox" data-k="'+k+'"'+(on?" checked":"")+'><span>'+label+(hint?'<small>'+hint+'</small>':'')+'</span></label>';}
-function card(k,v,on,title,hint,pic){return '<button type="button" class="opt'+(on?" on":"")+'" aria-pressed="'+!!on+'" data-a="set" data-k="'+k+'" data-v="'+v+'">'+(pic||"")+'<b>'+title+'</b><small>'+hint+'</small></button>';}
-function quick(k,values,cur2){return values.map(function(v){return '<button type="button" data-a="set" data-k="'+k+'" data-v="'+v+'"'+(cur2===v?' class="on" aria-pressed="true"':'')+'>'+v+'</button>';}).join("");}
+function card(k,v,on,title,hint,pic){return '<button type="button" class="opt'+(on?" on":"")+'" aria-pressed="'+!!on+'" data-a="set" data-k="'+k+'" data-v="'+v+
+  '">'+(pic||"")+'<b>'+title+'</b><small>'+hint+'</small></button>';}
+function quick(k,values,cur2){return values.map(function(v){return '<button type="button" data-a="set" data-k="'+k+'" data-v="'+v+'"'+
+  (cur2===v?' class="on" aria-pressed="true"':'')+'>'+v+'</button>';}).join("");}
 /* «− число +» замість ряду кнопок; attrs: що саме натискання міняє */
 function spin(attrs,label,value,least,most){
  function b(v,sign,word,off){return '<button type="button" '+attrs+' data-v="'+v+'" aria-label="'+word+'"'+(off?" disabled":"")+'>'+sign+'</button>';}
@@ -3894,10 +4084,13 @@ function spin(attrs,label,value,least,most){
 }
 function stepper(c,k,field,value,label,off){
  var at=' data-c="'+c+'" data-s="'+k+'" data-f="'+field+'"'+(off?" disabled":"");
- return '<div class="stepper"><span>'+label+'</span><button type="button" data-a="inc" data-d="-1"'+at+' aria-label="менше">−</button><input type="number" inputmode="numeric" min="0"'+at+' value="'+value+'" aria-label="'+label+'"><button type="button" data-a="inc" data-d="1"'+at+' aria-label="більше">＋</button></div>';
+ return '<div class="stepper"><span>'+label+'</span><button type="button" data-a="inc" data-d="-1"'+at+
+   ' aria-label="менше">−</button><input type="number" inputmode="numeric" min="0"'+at+' value="'+value+'" aria-label="'+label+
+   '"><button type="button" data-a="inc" data-d="1"'+at+' aria-label="більше">＋</button></div>';
 }
 function topView(mode){
- var inside=mode==="inside",s='<rect x="6" y="4" width="6" height="'+(inside?58:46)+'" fill="#888780"/><rect x="138" y="4" width="6" height="'+(inside?58:46)+'" fill="#888780"/><rect x="14" y="4" width="122" height="'+(inside?42:46)+'" fill="#BCD9D1"/>';
+ var inside=mode==="inside",s='<rect x="6" y="4" width="6" height="'+(inside?58:46)+'" fill="#888780"/><rect x="138" y="4" width="6" height="'+(inside?58:46)+
+   '" fill="#888780"/><rect x="14" y="4" width="122" height="'+(inside?42:46)+'" fill="#BCD9D1"/>';
  if(mode==="wide")s+='<rect x="72" y="4" width="6" height="46" fill="#888780"/><rect x="6" y="53" width="40" height="4" fill="#BA7517"/><rect x="40" y="58" width="40" height="4" fill="#BA7517"/><rect x="74" y="63" width="40" height="4" fill="#BA7517"/><rect x="104" y="68" width="40" height="4" fill="#BA7517"/>';
  else{var a=inside?14:6,b=inside?136:144,y=inside?50:53;s+='<rect x="'+a+'" y="'+y+'" width="68" height="5" fill="#BA7517"/><rect x="'+(b-68)+'" y="'+(y+7)+'" width="68" height="5" fill="#BA7517"/>';}
  return '<svg viewBox="0 0 150 74" aria-hidden="true">'+s+'</svg>';
@@ -3915,22 +4108,38 @@ function profilesHtml(){
 }
 
 function drawerHeight(c,k,value){
- return '<div class="stepper"><span>Фасад, мм</span><input type="number" inputmode="numeric" min="100" max="400" data-c="'+c+'" data-s="'+k+'" data-f="drH" value="'+value+'" aria-label="Висота фасаду шухляди"></div>';
+ return '<div class="stepper"><span>Фасад, мм</span><input type="number" inputmode="numeric" min="100" max="400" data-c="'+c+'" data-s="'+k+
+   '" data-f="drH" value="'+value+'" aria-label="Висота фасаду шухляди"></div>';
 }
 function drawerSettings(){
- return '<h3>Напрямні шухляд</h3><div class="grid">'+num("drawer.gap","Зазор з кожного боку",P.drawer.gap,"мм","кулькові напрямні: зазвичай 13")+num("drawer.len","Довжина напрямних",P.drawer.len,"мм","порожньо: найдовші, що вміщаються","авто")+(P.type==="komod"?num("hinged.gap","Зазор між фасадами",P.hinged.gap,"мм"):num("drawer.frontLess","Фасад вужчий за секцію на",P.drawer.frontLess,"мм","разом з обох боків"))+'</div>';
+ var k=P.drawer.kind;
+ return '<h3>Напрямні шухляд</h3><div class="opts">'+card("drawer.kind","ball",k==="ball","Кулькові","шухляда висувається повністю")+
+   card("drawer.kind","soft",k==="soft","З доводчиком","тихо дотягує шухляду сама; краще для кухні й спальні")+
+   card("drawer.kind","roller",k==="roller","Роликові","дешевші, але висуваються не повністю")+'</div><div class="grid">'+
+   num("drawer.gap","Зазор з кожного боку",P.drawer.gap,"мм",k==="roller"?"зазор роликових звірте з паспортом":"кулькові напрямні: зазвичай 13")+
+   num("drawer.len","Довжина напрямних",P.drawer.len,"мм","порожньо: найдовші, що вміщаються","авто")+(P.type==="komod"?num("hinged.gap","Зазор між фасадами",
+   P.hinged.gap,"мм"):num("drawer.frontLess","Фасад вужчий за секцію на",P.drawer.frontLess,"мм","разом з обох боків"))+'</div>';
+}
+/* вид петель; накладну чи напівнакладну програма визначає сама */
+function hingePick(title){
+ var k=P.hinged.kind;
+ return '<h3>'+title+'</h3><div class="opts">'+card("hinged.kind","std",k==="std","Звичайні","накладні на боковині, напівнакладні на перегородці")+
+   card("hinged.kind","soft",k==="soft","З доводчиком","двері не грюкають; краще для спальні й дитячої")+
+   card("hinged.kind","push",k==="push","Під натиск","двері без ручок, потрібен штовхач")+'</div>'
+  +(R.drawers.length&&P.type==="hinged"?check("hinged.wide","Петлі 165° біля шухляд",P.hinged.wide,"двері відчиняються ширше, і шухляда проходить повз них"):"");
 }
 /* набір замінює все в секції; «Скасувати» повертає */
 function templateButtons(c,k){
  /* один список замість ряду кнопок: наборів стало багато */
- return '<label class="fld templates"><span>Готовий набір</span><select data-tpl="1" data-c="'+c+'" data-s="'+k+'"><option value="">вибрати…</option>'+templatesFor(P.type).map(function(x){return '<option value="'+x[0]+'">'+x[1]+'</option>';}).join("")+'</select></label>';
+ return '<label class="fld templates"><span>Готовий набір</span><select data-tpl="1" data-c="'+c+'" data-s="'+k+'"><option value="">вибрати…</option>'+
+   templatesFor(P.type).map(function(x){return '<option value="'+x[0]+'">'+x[1]+'</option>';}).join("")+'</select></label>';
 }
 
 /* крок «Двері» для шафи на петлях */
 function hingedBody(){
  var hg=P.hinged,d=R.doors[0]||{count:"",h:"",z:0};
  return '<div class="grid">'+num("hinged.count","Дверей на корпус",hg.count,"шт.","порожньо: за шириною, приблизно по 600 мм",d.count)+num("hinged.gap","Зазор між дверима",hg.gap,"мм")+'</div>'
-  +tiersHtml()+stepWarn()+'<h3>Свої розміри дверей</h3><p class="small">Порожні поля: програма рахує сама. Свої значення потрібні, наприклад, щоб двері закрили ніжки.</p><div class="grid">'
+  +tiersHtml()+hingePick("Петлі")+stepWarn()+'<h3>Свої розміри дверей</h3><p class="small">Порожні поля: програма рахує сама. Свої значення потрібні, наприклад, щоб двері закрили ніжки.</p><div class="grid">'
   +num("hinged.h","Висота дверей",hg.h,"мм","",d.h)+num("hinged.bottom","Низ дверей від підлоги",hg.bottom,"мм","менше число опускає двері нижче",Math.round(d.z+R.legs))
   +'</div><div class="row">'+btn("doorsAuto","Повернути розрахункові")+(P.carcasses.some(function(c){return c.doorSet;})?btn("doorsEach","Повернути всі двері як були"):"")+'</div>';
 }
@@ -3939,70 +4148,120 @@ function hingedBody(){
 function loadPick(){
  if(!(R.nShelves+R.nFixed))return "";
  var on=shelfLoad(P);
- return '<div class="pick"><b>Що лежатиме на полицях</b></div><div class="row">'+[["light","легкі речі"],["linen","білизна, посуд"],["books","книги"]].map(function(x){return btn("set",x[1],' data-k="load" data-v="'+x[0]+'"',on===x[0]);}).join("")+'</div>';
+ return '<div class="pick"><b>Що лежатиме на полицях</b></div><div class="row">'+[["light","легкі речі"],["linen","білизна, посуд"],["books",
+   "книги"]].map(function(x){return btn("set",x[1],' data-k="load" data-v="'+x[0]+'"',on===x[0]);}).join("")+'</div>';
 }
 /* зауваження прямо там, де складають; порожньо, якщо все гаразд */
 function stepWarn(){return R.warn.length?warnHtml():"";}
 /* яруси знизу вгору; показуємо зверху вниз, як вони стоять */
 function tiersHtml(){
- var list=P.hinged.tiers,n=Math.max(1,list.length),i,d=R.doors[0],h='<div class="pick"><b>Дверей одні над одними</b><small>Двері одні над одними; на межах стають нерухомі полиці.</small></div>'+spin('data-a="set" data-k="tiers"',"Дверей по висоті",n,1,4);
+ var list=P.hinged.tiers,n=Math.max(1,list.length),i,d=R.doors[0],
+   h='<div class="pick"><b>Дверей одні над одними</b><small>Двері одні над одними; на межах стають нерухомі полиці.</small></div>'+
+   spin('data-a="set" data-k="tiers"',"Дверей по висоті",n,1,4);
  for(i=n-1;n>1&&i>=0;i--){
   var lf=d&&d.leaves.filter(function(x){return x.tier===i;})[0];
-  h+='<div class="section"><b>Ярус '+(i+1)+(i===0?" (нижній)":i===n-1?" (верхній)":"")+'</b><div class="grid">'+(i<n-1?num("tier."+i+".h","Висота",list[i].h,"мм","",lf?lf.h:""):"")+num("tier."+i+".n","Дверей",list[i].n,"шт.","0: відкрита ніша без дверей",lf?lf.count:0)+'</div></div>';
+  h+='<div class="section"><b>Ярус '+(i+1)+(i===0?" (нижній)":i===n-1?" (верхній)":"")+'</b><div class="grid">'+(i<n-1?num("tier."+i+
+    ".h","Висота",list[i].h,"мм","",lf?lf.h:""):"")+num("tier."+i+".n","Дверей",list[i].n,"шт.","0: відкрита ніша без дверей",lf?lf.count:0)+'</div></div>';
  }
  return h;
 }
 
 var STEPS=[
  {name:"Виріб",sum:function(){return typeName(P.sub||P.type).toLowerCase();},body:function(){
-  return '<div class="grid"><label class="fld"><span>Назва виробу</span><div><input type="text" data-k="name" value="'+esc(P.name)+'"></div></label><label class="fld"><span>Кімната</span><div><input type="text" data-k="room" maxlength="40" value="'+esc(P.room||"")+'" placeholder="Спальня"></div></label></div><p class="small">Тип: <b>'+typeName(P.sub||P.type)+'</b>. Щоб зробити інший тип, додайте новий виріб у замовленні.</p>';}},
+  return '<div class="grid"><label class="fld"><span>Назва виробу</span><div><input type="text" data-k="name" value="'+esc(P.name)+
+    '"></div></label><label class="fld"><span>Кімната</span><div><input type="text" data-k="room" maxlength="40" value="'+esc(P.room||"")+
+    '" placeholder="Спальня"></div></label></div><p class="small">Тип: <b>'+typeName(P.sub||P.type)+
+    '</b>. Щоб зробити інший тип, додайте новий виріб у замовленні.</p>';}},
  {name:"Розміри",sum:function(){var s=P.niche.on?P.niche:P.size;return (P.niche.on?"у ніші ":"")+f(s.W)+"×"+f(s.H)+", корпусів "+P.carcasses.length;},body:function(){
   var s=P.niche.on?"niche":"size",o=P[s];
-  var h=(P.type==="shelving"?"":check("niche.on","Шафа стоїть у ніші",P.niche.on,"заглиблення в стіні: тоді вписуєте розміри ніші, зазори віднімаються самі"))+'<div class="grid">'+num(s+".W",P.niche.on?"Ширина ніші":"Ширина",o.W,"мм")+num(s+".H",P.niche.on?"Висота ніші":"Висота",o.H,"мм")+(P.niche.on?num("niche.D","Глибина ніші",o.D,"мм"):"")+num("depth","Глибина корпусу",P.depth,"мм","порожньо: порахується сама",depthOf(P))+num("nCar","Кількість корпусів",P.carcasses.length,"","корпус: окрема коробка зі своїм верхом і низом")+'</div>';
+  var h=(P.type==="shelving"?"":check("niche.on","Шафа стоїть у ніші",P.niche.on,"заглиблення в стіні: тоді вписуєте розміри ніші, зазори віднімаються самі"))+
+    '<div class="grid">'+num(s+".W",P.niche.on?"Ширина ніші":"Ширина",o.W,"мм")+num(s+".H",P.niche.on?"Висота ніші":"Висота",o.H,"мм")+
+    (P.niche.on?num("niche.D","Глибина ніші",o.D,"мм"):"")+num("depth","Глибина корпусу",P.depth,"мм","порожньо: порахується сама",depthOf(P))+
+    num("nCar","Кількість корпусів",P.carcasses.length,"","корпус: окрема коробка зі своїм верхом і низом")+'</div>';
   if(P.type!=="komod"&&!P.sub){
    h+=check("top.on","Антресоль зверху",P.top.on,"окрема низька шафка під стелею; входить у загальну висоту");
-   if(P.top.on)h+='<div class="grid">'+num("top.h","Висота антресолі",P.top.h,"мм","від 200 до 900")+'</div>'+(P.type==="kupe"||P.type==="hinged"?check("top.doors","Антресоль із дверцятами",P.top.doors,"на петлях"):"");
+   if(P.top.on)h+='<div class="grid">'+num("top.h","Висота антресолі",P.top.h,"мм","від 200 до 900")+'</div>'+(P.type==="kupe"||
+     P.type==="hinged"?check("top.doors","Антресоль із дверцятами",P.top.doors,"на петлях"):"");
   }
   if(P.niche.on)h+=check("noSides","Без боковин: замість них стіни",P.noSides,"полиці кріпляться просто до стін ніші; стіни мають бути рівні");
-  if(P.niche.on)h+='<h3>Зазори</h3><p class="small">Зазор: щілина, щоб корпус вільно став у нішу з нерівними стінами.</p><div class="grid">'+num("gaps.side","Збоку",P.gaps.side,"мм","з кожного боку від стіни")+num("gaps.mid","Між корпусами",P.gaps.mid,"мм")+num("gaps.top","Зверху",P.gaps.top,"мм")+'</div><div class="row">'+btn("gaps","Без зазорів",' data-v="0"',!P.gaps.side&&!P.gaps.mid&&!P.gaps.top)+btn("gaps","Типові 10 / 2 / 10",' data-v="std"',P.gaps.side===10&&P.gaps.mid===2&&P.gaps.top===10)+'</div>';
+  if(P.niche.on)h+='<h3>Зазори</h3><p class="small">Зазор: щілина, щоб корпус вільно став у нішу з нерівними стінами.</p><div class="grid">'+
+    num("gaps.side","Збоку",P.gaps.side,"мм","з кожного боку від стіни")+num("gaps.mid","Між корпусами",P.gaps.mid,"мм")+num("gaps.top","Зверху",P.gaps.top,"мм")+
+    '</div><div class="row">'+btn("gaps","Без зазорів",' data-v="0"',!P.gaps.side&&!P.gaps.mid&&!P.gaps.top)+
+    btn("gaps","Типові 10 / 2 / 10",' data-v="std"',P.gaps.side===10&&P.gaps.mid===2&&P.gaps.top===10)+'</div>';
   return h;}},
  {name:"Матеріал",sum:function(){return "ДСП "+f(P.material.t)+" мм"+(P.carcasses.some(function(c){return c.back;})?", задня стінка":"");},body:function(){
-  var m=P.material,h='<h3>Товщина плит</h3><div class="grid">'+num("material.t","ДСП корпусу",m.t,"мм","боковини, верх, низ, перегородки, полиці, цоколь")+(P.type==="kupe"?num("doors.insertT","ДСП дверей",P.doors.insertT,"мм","вставка в алюмінієву рамку дверей; товщину диктує рамка, зазвичай 10 або 16"):"")+num("material.backT","ХДФ задньої стінки",m.backT,"мм","ХДФ: тонкий твердий лист")+'</div><div class="row"><span class="small">Корпус:</span>'+quick("material.t",[16,18],m.t)+'</div>';
+  var m=P.material,h='<h3>Товщина плит</h3><div class="grid">'+num("material.t","ДСП корпусу",m.t,"мм","боковини, верх, низ, перегородки, полиці, цоколь")+
+    (P.type==="kupe"?num("doors.insertT","ДСП дверей",P.doors.insertT,"мм","вставка в алюмінієву рамку дверей; товщину диктує рамка, зазвичай 10 або 16"):"")+
+    num("material.backT","ХДФ задньої стінки",m.backT,"мм","ХДФ: тонкий твердий лист")+'</div><div class="row"><span class="small">Корпус:</span>'+
+    quick("material.t",[16,18],m.t)+'</div>';
   h+=check("back","Задня стінка з ХДФ",P.carcasses.every(function(c){return c.back;}));
-  h+='<h3>Крайка (кромка) й листи</h3><div class="grid">'+num("material.edge","Крайка (кромка)",m.edge,"мм","стрічка, якою заклеюють видимий торець плити")+num("material.sheetL","Лист: довжина",m.sheetL,"мм")+num("material.sheetW","Лист: ширина",m.sheetW,"мм")+num("material.kerf","Пропил",m.kerf,"мм","скільки з'їдає пила за один різ")+num("material.trim","Обрізка краю листа",m.trim,"мм","пошкоджений край, який відпилюють з кожного боку")+num("material.reserve","Запас на брак",m.reserve,"%","на зіпсовані деталі")+'</div>';
+  h+='<h3>Крайка (кромка) й листи</h3><div class="grid">'+num("material.edge","Крайка (кромка)",m.edge,"мм","стрічка, якою заклеюють видимий торець плити")+
+    num("material.sheetL","Лист: довжина",m.sheetL,"мм")+num("material.sheetW","Лист: ширина",m.sheetW,"мм")+
+    num("material.kerf","Пропил",m.kerf,"мм","скільки з'їдає пила за один різ")+num("material.trim","Обрізка краю листа",m.trim,"мм",
+    "пошкоджений край, який відпилюють з кожного боку")+num("material.reserve","Запас на брак",m.reserve,"%","на зіпсовані деталі")+'</div>';
   return h+check("material.grain","Декор з напрямком",m.grain,"малюнок дерева: деталі не повертати на 90°");}},
  {name:"На чому стоїть",sum:function(){return P.base.kind==="floor"?"на підлозі":(P.base.kind==="legs"?"ніжки ":"цоколь ")+f(P.base.h)+" мм";},body:function(){
-  var h='<div class="opts">'+card("base.kind","floor",P.base.kind==="floor","На підлозі","низ на підлозі")+card("base.kind","plinth",P.base.kind==="plinth","Цоколь","низ піднятий, під ним планки")+card("base.kind","legs",P.base.kind==="legs","Ніжки","увесь корпус піднятий")+'</div>';
+  var h='<div class="opts">'+card("base.kind","floor",P.base.kind==="floor","На підлозі","низ на підлозі")+
+    card("base.kind","plinth",P.base.kind==="plinth","Цоколь","низ піднятий, під ним планки")+card("base.kind","legs",P.base.kind==="legs","Ніжки",
+    "увесь корпус піднятий")+'</div>';
   if(P.base.kind!=="floor")h+='<div class="grid">'+num("base.h",P.base.kind==="legs"?"Висота ніжок":"Висота цоколя",P.base.h,"мм")+'</div>';
   h+=check("base.notch.on","У кімнаті є плінтус, який лишається",P.base.notch.on,"у боковинах буде виріз під нього");
   if(P.base.notch.on)h+='<div class="grid">'+num("base.notch.h","Висота плінтуса",P.base.notch.h,"мм")+num("base.notch.d","Виступ від стіни",P.base.notch.d,"мм")+'</div>';
   return h;}},
- {name:"Двері",sum:function(){if(P.type==="hinged"){var nd=0;R.doors.forEach(function(x){(x.leaves||[]).forEach(function(q){nd+=q.count;});});return "на петлях, "+nd+" "+plural(nd,"двері","двері","дверей");}return P.type!=="kupe"?"немає":MODE_NAMES[P.doors.mode]+", "+P.doors.count+" "+plural(P.doors.count,"двері","двері","дверей")+(P.doors.mode==="wide"?"":" на корпус");},body:function(){
+ {name:"Двері",sum:function(){if(P.type==="hinged"){var nd=0;R.doors.forEach(function(x){(x.leaves||[]).forEach(function(q){nd+=q.count;});});
+   return "на петлях, "+nd+" "+plural(nd,"двері","двері","дверей");}return P.type!=="kupe"?"немає":MODE_NAMES[P.doors.mode]+", "+P.doors.count+" "+
+   plural(P.doors.count,"двері","двері","дверей")+(P.doors.mode==="wide"?"":" на корпус");},body:function(){
   if(P.type==="hinged")return hingedBody();
   if(P.type!=="kupe")return '<p>'+typeName(P.type)+' без дверей. Щоб зробити з дверима, додайте виріб «Шафа-купе» чи «Шафа з дверима».</p>';
-  var d=P.doors,board=d.frame==="board",h='<h3>Які двері</h3><div class="opts">'+frameCard("frame",!board,"З рамкою","алюмінієвий профіль, усередині вставка з ДСП")+frameCard("board",board,"Без рамки","суцільна плита ДСП з крайкою навколо, на своїх роликах")+'</div>';
-  h+='<h3>Де стоять двері (вигляд зверху)</h3><div class="opts">'+card("doors.mode","inside",d.mode==="inside","Усередині корпусу","напрямні на дні й верху між боковинами; полиці мілкіші",topView("inside"))+card("doors.mode","front",d.mode==="front","Спереду корпусу","двері закривають боковини; напрямні перед корпусом",topView("front"))+card("doors.mode","wide",d.mode==="wide","На всю ширину","одна напрямна на всі корпуси",topView("wide"))+'</div>';
+  var d=P.doors,board=d.frame==="board",h='<h3>Які двері</h3><div class="opts">'+frameCard("frame",!board,"З рамкою",
+    "алюмінієвий профіль, усередині вставка з ДСП")+frameCard("board",board,"Без рамки","суцільна плита ДСП з крайкою навколо, на своїх роликах")+'</div>';
+  h+='<h3>Де стоять двері (вигляд зверху)</h3><div class="opts">'+card("doors.mode","inside",d.mode==="inside","Усередині корпусу",
+    "напрямні на дні й верху між боковинами; полиці мілкіші",topView("inside"))+card("doors.mode","front",d.mode==="front","Спереду корпусу",
+    "двері закривають боковини; напрямні перед корпусом",topView("front"))+card("doors.mode","wide",d.mode==="wide","На всю ширину","одна напрямна на всі корпуси",
+    topView("wide"))+'</div>';
   h+='<div class="pick"><b>Кількість дверей'+(d.mode==="wide"?" на всю шафу":" на кожен корпус")+'</b>'+spin('data-a="set" data-k="doors.count"',"Дверей",d.count,1,12)+'</div>';
-  h+='<div class="pick"><b>Кількість доріжок</b><small>Доріжка: паз напрямної, по якому їде дверка. Двоє дверей на двох доріжках проїжджають одні повз одні.</small>'+spin('data-a="set" data-k="doors.tracks"',"Доріжок",d.tracks,1,4)+'</div>';
-  h+='<h3>'+(board?"Розміри під напрямні":"Розміри за профілем")+'</h3><p class="small">'+(board?"Ці числа дає виробник роликів і напрямних.":"Профіль: алюмінієва рамка дверей і напрямні. Ці числа дає виробник.")+' Поки тут орієнтовні, впишіть свої.</p><div class="grid">'+(board?"":num("doors.cutH","Вставка нижча за двері на",d.cutH,"мм","скільки забирає рамка по висоті")+num("doors.cutW","Вставка вужча за двері на",d.cutW,"мм","скільки забирає рамка по ширині"))+num("doors.depth","Глибина під двері",d.depth,"мм","скільки займають напрямні; порожньо: 50 мм на доріжку",doorDepthOf(P))+num("doors.overlap","Перекриття",d.overlap,"мм","на скільки одна дверка заходить за іншу")+num("doors.deduct","Двері нижчі за "+(d.mode==="inside"?"проріз":"корпус")+" на",d.deduct,"мм","місце під напрямні й ролики",doorDeductOf(P))+num("doors.bottom","Низ дверей від низу корпусу",d.bottom,"мм","лише для креслення (спереду корпусу)")+'</div>';
-  return h+profilesHtml();}},
- {name:"Наповнення",sum:function(){if(freeMode())return "вільний поділ: полиць "+(R.nShelves+R.nFixed)+(noRods(P.type)?"":", штанг "+R.nRods);var s=0,r=0;R.carcasses.forEach(function(c){c.sections.forEach(function(x){s+=x.z.length;r+=x.rodZ.length;});});var dr=0;R.carcasses.forEach(function(c){c.sections.forEach(function(x){dr+=x.drawers;});});return "полиць "+s+(noRods(P.type)?"":", штанг "+r)+(dr?", шухляд "+dr:"");},body:function(){
-  if(freeMode())return '<p>Шафа ділиться вільно: торкніться вільного місця на кресленні спереду.</p><p class="small">«Поділити полицею» чи «стінкою» ділить місце навпіл; кілька поділів поспіль виходять рівними. Число ширини чи висоти, задане вручну, підкреслене і тримається, коли міняється габарит.</p>'+(R.drawers.length||R.pulls.length?drawerSettings():"")+'<div class="grid">'+num("shelfClear","Зазор рухомої полиці по ширині",P.shelfClear,"мм")+'</div>'+loadPick()+stepWarn()+'<div class="row">'+btn("freeEmpty","Прибрати все наповнення")+'</div>';
+  h+='<div class="pick"><b>Кількість доріжок</b><small>Доріжка: паз напрямної, по якому їде дверка. Двоє дверей на двох доріжках проїжджають одні повз одні.</small>'+
+    spin('data-a="set" data-k="doors.tracks"',"Доріжок",d.tracks,1,4)+'</div>';
+  h+='<h3>'+(board?"Розміри під напрямні":"Розміри за профілем")+'</h3><p class="small">'+
+    (board?"Ці числа дає виробник роликів і напрямних.":"Профіль: алюмінієва рамка дверей і напрямні. Ці числа дає виробник.")+
+    ' Поки тут орієнтовні, впишіть свої.</p><div class="grid">'+(board?"":num("doors.cutH","Вставка нижча за двері на",d.cutH,"мм",
+    "скільки забирає рамка по висоті")+num("doors.cutW","Вставка вужча за двері на",d.cutW,"мм","скільки забирає рамка по ширині"))+
+    num("doors.depth","Глибина під двері",d.depth,"мм","скільки займають напрямні; порожньо: 50 мм на доріжку",doorDepthOf(P))+
+    num("doors.overlap","Перекриття",d.overlap,"мм","на скільки одна дверка заходить за іншу")+num("doors.deduct","Двері нижчі за "+
+    (d.mode==="inside"?"проріз":"корпус")+" на",d.deduct,"мм","місце під напрямні й ролики",doorDeductOf(P))+
+    num("doors.bottom","Низ дверей від низу корпусу",d.bottom,"мм","лише для креслення (спереду корпусу)")+'</div>';
+  return h+profilesHtml()+(R.tops.some(function(T){return T.door;})?hingePick("Петлі дверцят антресолі"):"");}},
+ {name:"Наповнення",sum:function(){if(freeMode())return "вільний поділ: полиць "+(R.nShelves+R.nFixed)+(noRods(P.type)?"":", штанг "+R.nRods);var s=0,r=0;
+   R.carcasses.forEach(function(c){c.sections.forEach(function(x){s+=x.z.length;r+=x.rodZ.length;});});var dr=0;
+   R.carcasses.forEach(function(c){c.sections.forEach(function(x){dr+=x.drawers;});});return "полиць "+s+(noRods(P.type)?"":", штанг "+r)+(dr?", шухляд "+dr:"");
+   },body:function(){
+  if(freeMode())return '<p>Шафа ділиться вільно: торкніться вільного місця на кресленні спереду.</p><p class="small">«Поділити полицею» чи «стінкою» ділить місце навпіл; кілька поділів поспіль виходять рівними. Число ширини чи висоти, задане вручну, підкреслене і тримається, коли міняється габарит.</p>'+
+    (R.drawers.length||R.pulls.length?drawerSettings():"")+'<div class="grid">'+num("shelfClear","Зазор рухомої полиці по ширині",P.shelfClear,"мм")+'</div>'+
+    loadPick()+stepWarn()+'<div class="row">'+btn("freeEmpty","Прибрати все наповнення")+'</div>';
   var h=P.type==="komod"?"":'<div class="row">'+btn("freeStart","Ділити шафу вільно")+'</div><p class="small">Полиці на всю ширину й стінки лише в частині шафи.</p>';
   h+='<div class="pick"><b>Секцій у корпусі</b><small>секція: частина корпусу між стінками</small>'+spin('data-a="set" data-k="mSec"',"Секцій",P.carcasses[0].sections.length,1,8)+'</div>';
   P.carcasses.forEach(function(c,ci){c.sections.forEach(function(s,k){
-   h+='<div class="section"><b>Корпус '+(ci+1)+', секція '+(k+1)+'</b>'+(P.type==="komod"&&s.dr?stepper(ci,k,"shelves",0,"Полиць",true)+'<p class="small">Полиці: лише в секції без шухляд.</p>':stepper(ci,k,"shelves",s.shelves,"Полиць"))+(noRods(P.type)?"":stepper(ci,k,"rods",s.rods,"Штанг"))+stepper(ci,k,"dr",s.dr,"Шухляд")+(s.dr&&P.type!=="komod"?drawerHeight(ci,k,s.drH):"")+(P.type!=="komod"?templateButtons(ci,k):"")+'</div>';
+   h+='<div class="section"><b>Корпус '+(ci+1)+', секція '+(k+1)+'</b>'+(P.type==="komod"&&s.dr?stepper(ci,k,"shelves",0,"Полиць",true)+
+     '<p class="small">Полиці: лише в секції без шухляд.</p>':stepper(ci,k,"shelves",s.shelves,"Полиць"))+(noRods(P.type)?"":stepper(ci,k,"rods",s.rods,"Штанг"))+
+     stepper(ci,k,"dr",s.dr,"Шухляд")+(s.dr&&P.type!=="komod"?drawerHeight(ci,k,s.drH):"")+(P.type!=="komod"?templateButtons(ci,k):"")+'</div>';
   });});
   if(P.carcasses.some(function(c){return c.sections.some(function(s){return s.dr>0;});}))h+=drawerSettings();
-  if(!noRods(P.type))h+='<p class="small">Штанга: труба для вішаків. Дві штанги стоять одна над одною (нижня на метр нижче верхньої), наприклад для сорочок і штанів. Полиці тоді вище верхньої.</p><div class="grid">'+num("rodH","Висота штанги, коли вона одна",P.rodH,"мм","від підлоги")+'</div>';
+  if(!noRods(P.type))h+='<p class="small">Штанга: труба для вішаків. Дві штанги стоять одна над одною (нижня на метр нижче верхньої), наприклад для сорочок і штанів. Полиці тоді вище верхньої.</p><div class="grid">'+
+    num("rodH","Висота штанги, коли вона одна",P.rodH,"мм","від підлоги")+'</div>';
   h+='<div class="grid">'+num("shelfClear","Зазор полиці по ширині",P.shelfClear,"мм","щоб знімна полиця легко заходила")+'</div>';
-  h+=check("snap","Ставити полиці лише по отворах (крок 32 мм)",P.snap,"полицетримач: штирок, на якому лежить полиця. Отвори під них свердлять у боковинах через 32 мм, тому висота полиці підганяється під цей крок. Без галочки полицю можна поставити на будь-який міліметр");
-  h+='<div class="pick"><b>Полиці</b><small>Окрему полицю можна змінити: натисніть на неї на кресленні.</small></div><div class="opts">'+card("shelfFix","false",!P.shelfFix,"Рухомі","лежать на полицетримачах, висоту можна міняти")+card("shelfFix","true",!!P.shelfFix,"Нерухомі","на конфірматах; корпус жорсткіший")+'</div>';
-  return h+loadPick()+stepWarn()+'<div class="row">'+btn("resetZ","Розставити полиці й штанги заново")+'</div><p class="small">Полицю чи штангу можна перетягнути на кресленні спереду: вгору-вниз або в іншу секцію.</p>';}},
+  h+=check("snap","Ставити полиці лише по отворах (крок 32 мм)",P.snap,
+    "полицетримач: штирок, на якому лежить полиця. Отвори під них свердлять у боковинах через 32 мм, тому висота полиці підганяється під цей крок. Без галочки полицю можна поставити на будь-який міліметр");
+  h+='<div class="pick"><b>Полиці</b><small>Окрему полицю можна змінити: натисніть на неї на кресленні.</small></div><div class="opts">'+
+    card("shelfFix","false",!P.shelfFix,"Рухомі","лежать на полицетримачах, висоту можна міняти")+card("shelfFix","true",!!P.shelfFix,"Нерухомі",
+    "на конфірматах; корпус жорсткіший")+'</div>';
+  return h+loadPick()+stepWarn()+'<div class="row">'+btn("resetZ","Розставити полиці й штанги заново")+
+    '</div><p class="small">Полицю чи штангу можна перетягнути на кресленні спереду: вгору-вниз або в іншу секцію.</p>';}},
  {name:"Перевірка",sum:function(){return R.warn.length?"зауважень "+R.warn.length:R.tips.length?"є порада":"усе гаразд";},body:function(){return warnHtml();}}
 ];
 function warnHtml(){
- return (R.warn.length?R.warn.map(function(w){return glossMark('<div class="warn">'+esc(w)+'</div>');}).join(""):'<div class="ok">Все сходиться. Нижче деталі, фурнітура й листи.</div>')+R.tips.map(function(w){return glossMark('<p class="small">Порада: '+esc(w)+'</p>');}).join("");
+ return (R.warn.length?R.warn.map(function(w){return glossMark('<div class="warn">'+esc(w)+'</div>');
+   }).join(""):'<div class="ok">Все сходиться. Нижче деталі, фурнітура й листи.</div>')+R.tips.map(function(w){return glossMark('<p class="small">Порада: '+esc(w)+
+   '</p>');}).join("");
 }
 /* те саме креслення, обрізане по самій шафі, без полів під розміри */
 function miniSvg(){var o=overall();return frontSvg(true).replace(/viewBox="[^"]*"/,'viewBox="-30 -30 '+(o.W+60)+' '+(o.H+60)+'"');}
@@ -4020,7 +4279,10 @@ function renderSteps(bodyToo){
  var i,h="";
  if(bodyToo){
   for(i=0;i<STEPS.length;i++){
-   h+='<section class="acc"><button type="button" data-a="step" data-i="'+i+'" aria-expanded="'+(V.open===i)+'"><b>'+STEPS[i].name+'</b><span id="sum'+i+'">'+STEPS[i].sum()+'</span></button>'+(V.open===i?'<button type="button" class="q" data-a="help" data-id="step'+i+'" aria-label="Підказка: '+STEPS[i].name+'">?</button><div class="in" id="stepBody">'+(miniStep(i)?'<div class="peek noprint" aria-hidden="true" id="peek">'+miniSvg()+'</div>':'')+glossMark(STEPS[i].body())+'</div>':'')+'</section>';
+   h+='<section class="acc"><button type="button" data-a="step" data-i="'+i+'" aria-expanded="'+(V.open===i)+'"><b>'+STEPS[i].name+'</b><span id="sum'+i+'">'+
+     STEPS[i].sum()+'</span></button>'+(V.open===i?'<button type="button" class="q" data-a="help" data-id="step'+i+'" aria-label="Підказка: '+STEPS[i].name+
+     '">?</button><div class="in" id="stepBody">'+(miniStep(i)?'<div class="peek noprint" aria-hidden="true" id="peek">'+miniSvg()+'</div>':'')+
+     glossMark(STEPS[i].body())+'</div>':'')+'</section>';
   }
   $("steps").innerHTML=h;
  }else{
@@ -4030,6 +4292,7 @@ function renderSteps(bodyToo){
  }
 }
 
+/* ---- Підсумок матеріалів, кошторис, таблиця деталей, надсилання ---- */
 function m2(v){return (v/1e6).toFixed(2).replace(".",",");}
 /* залишки згорнуті в рядку матеріалу; що розгорнуто, пам'ятаємо до перезавантаження */
 var offOpen={},sumList=[];
@@ -4039,8 +4302,11 @@ function renderSummary(list){
  var h='<table class="tbl"><tr><th>Матеріал</th><th>Деталі</th><th>Листи</th><th>Залишки</th><th>Відходи</th></tr>';
  list.forEach(function(s){
   var has=s.offcuts.length,open=!!offOpen[s.id];
-  h+='<tr><td>'+(has?'<button type="button" class="offbtn" data-a="off" data-id="'+esc(s.id)+'" aria-expanded="'+open+'">'+(open?"▾ ":"▸ ")+matName(s.id)+'</button>':matName(s.id))+'</td><td>'+s.count+' шт., <b>'+m2(s.partsArea)+'</b> м²</td><td>'+s.sheets+' шт., <b>'+m2(s.sheetArea)+'</b> м²</td><td><b>'+m2(s.offArea)+'</b> м²</td><td>'+m2(s.waste)+' м²</td></tr>';
-  if(has)h+='<tr class="offrow'+(open?"":" closed")+'"><td colspan="5">'+s.offcuts.map(function(o){return '<span class="off">'+o.L+'×'+o.w+(o.qty>1?" ("+o.qty+" шт.)":"")+'</span>';}).join(" · ")+' <span class="small">мм</span></td></tr>';
+  h+='<tr><td>'+(has?'<button type="button" class="offbtn" data-a="off" data-id="'+esc(s.id)+'" aria-expanded="'+open+'">'+(open?"▾ ":"▸ ")+matName(s.id)+
+    '</button>':matName(s.id))+'</td><td>'+s.count+' шт., <b>'+m2(s.partsArea)+'</b> м²</td><td>'+s.sheets+' шт., <b>'+m2(s.sheetArea)+'</b> м²</td><td><b>'+
+    m2(s.offArea)+'</b> м²</td><td>'+m2(s.waste)+' м²</td></tr>';
+  if(has)h+='<tr class="offrow'+(open?"":" closed")+'"><td colspan="5">'+s.offcuts.map(function(o){return '<span class="off">'+o.L+'×'+o.w+(o.qty>1?" ("+o.qty+
+    " шт.)":"")+'</span>';}).join(" · ")+' <span class="small">мм</span></td></tr>';
  });
  $("summary").innerHTML=h+'</table><p class="small">Залишки: шматки від 150 мм, які ще можна використати; натисніть на матеріал, щоб побачити розміри. Відходи: пропили, обрізка краю й дрібні шматки.</p>';
 }
@@ -4060,7 +4326,8 @@ function renderCost(){
  h+='<tr><td colspan="3">Матеріали разом</td><td id="costMat">'+uah(e.materials)+'</td></tr>';
  h+='<tr><td colspan="2">Робота</td><td>'+priceInput("@work",e.work,"Вартість роботи")+'</td><td></td></tr>';
  h+='<tr><td colspan="2">Доставка, монтаж, інше</td><td>'+priceInput("@other",e.other,"Інші витрати")+'</td><td></td></tr>';
- $("cost").innerHTML=glossMark(h+'</table><p class="sumline" id="costTotal">'+totalText(e)+'</p><p class="small">Ціни за одиницю запам’ятовуються для всіх проєктів, робота й доставка лише для цього. Порожня ціна означає, що позицію не враховано. Кількості з запасом на брак.</p>');
+ $("cost").innerHTML=glossMark(h+'</table><p class="sumline" id="costTotal">'+totalText(e)+
+   '</p><p class="small">Ціни за одиницю запам’ятовуються для всіх проєктів, робота й доставка лише для цього. Порожня ціна означає, що позицію не враховано. Кількості з запасом на брак.</p>');
 }
 /* після зміни ціни міняємо лише суми: поля не перемальовуємо, щоб не губився курсор */
 function costSums(){
@@ -4106,7 +4373,8 @@ function editorHtml(q){
   for(i=0;i<P.extra.length;i++){if(P.extra[i].id===q.extra)x=P.extra[i];}
   h+='<label class="fld"><span>Назва</span><input type="text" data-part="name" maxlength="60" value="'+esc(x.name)+'"></label>';
   h+='<label class="fld"><span>Кількість</span><input type="number" inputmode="numeric" min="1" data-part="qty" value="'+x.qty+'"></label>';
-  h+='<label class="fld"><span>Матеріал</span><select data-part="mat">'+[["body","ДСП корпусу"],["door","ДСП дверей"],["back","ХДФ"]].map(function(o){return '<option value="'+o[0]+'"'+(x.mat===o[0]?" selected":"")+'>'+o[1]+'</option>';}).join("")+'</select></label>';
+  h+='<label class="fld"><span>Матеріал</span><select data-part="mat">'+[["body","ДСП корпусу"],["door","ДСП дверей"],["back","ХДФ"]].map(function(o){
+    return '<option value="'+o[0]+'"'+(x.mat===o[0]?" selected":"")+'>'+o[1]+'</option>';}).join("")+'</select></label>';
  }
  h+=size("L","Довжина",q.L)+(q.W===null?"":size("W","Ширина",q.W))+'</div>';
  var nm=edgeNames(q);
@@ -4120,12 +4388,18 @@ function renderParts(){
  var h='<table class="tbl"><tr><th class="noprint">✓</th><th>№</th><th>Деталь</th><th>Довжина</th><th>Ширина</th><th>Тов.</th><th>К-сть</th><th>м²</th><th>Крайка</th><th>Примітка</th></tr>';
  R.parts.forEach(function(p){
   var done=!!P.done[p.key],open=V.part&&p.ids.indexOf(V.part)>=0;
-  h+='<tr class="'+(done?"done":"")+'"><td class="donecell noprint"><input type="checkbox" data-done="'+esc(p.key)+'"'+(done?" checked":"")+' aria-label="зроблено"></td><td>'+p.pos+'</td><td><button type="button" class="partname" data-a="part" data-id="'+esc(p.ids[0])+'" aria-expanded="'+!!open+'">'+esc(p.name)+' <span aria-hidden="true" class="noprint">✎</span></button></td><td class="n">'+p.L+'</td><td class="n">'+(p.W===null?"—":p.W)+'</td><td class="n">'+(p.th===null?"—":f(p.th))+'</td><td class="n">'+p.qty+'</td><td class="n">'+(p.mat?m2(p.L*p.W*p.qty):"—")+'</td><td>'+(p.mat?shortEdges(p):"—")+'</td><td>'+(p.manual?'<b class="man">змінено вручну</b> ':"")+esc(p.note)+'</td></tr>';
+  h+='<tr class="'+(done?"done":"")+'"><td class="donecell noprint"><input type="checkbox" data-done="'+esc(p.key)+'"'+(done?" checked":"")+
+    ' aria-label="зроблено"></td><td>'+p.pos+'</td><td><button type="button" class="partname" data-a="part" data-id="'+esc(p.ids[0])+'" aria-expanded="'+!!open+
+    '">'+esc(p.name)+' <span aria-hidden="true" class="noprint">✎</span></button></td><td class="n">'+p.L+'</td><td class="n">'+(p.W===null?"—":p.W)+
+    '</td><td class="n">'+(p.th===null?"—":f(p.th))+'</td><td class="n">'+p.qty+'</td><td class="n">'+(p.mat?m2(p.L*p.W*p.qty):"—")+'</td><td>'+
+    (p.mat?shortEdges(p):"—")+'</td><td>'+(p.manual?'<b class="man">змінено вручну</b> ':"")+esc(p.note)+'</td></tr>';
   if(open)h+=editorHtml(p);
  });
  $("parts").innerHTML=glossMark(h+"</table>");
- var kg=productWeight(P,R),weight=kg.heavy?'<br>Вага виробу ≈ '+Math.round(kg.total)+' кг (плити, без фурнітури), найважча деталь ≈ '+Math.max(1,Math.round(kg.heavy.kg))+' кг: '+esc(kg.heavy.name)+'.':"";
- $("edge").innerHTML="Крайка "+f(P.material.edge)+" мм: <b>"+f(Math.round(R.edgeM*10)/10)+" м</b>, з запасом "+f(P.material.reserve)+"%: <b>"+f(Math.round(R.edgeM*(1+P.material.reserve/100)*10)/10)+" м</b>."+(P.type==="kupe"&&P.doors.frame==="frame"?" Рамка дверей окремо, це профіль.":"")+weight;
+ var kg=productWeight(P,R),weight=kg.heavy?'<br>Вага виробу ≈ '+Math.round(kg.total)+' кг (плити, без фурнітури), найважча деталь ≈ '+
+   Math.max(1,Math.round(kg.heavy.kg))+' кг: '+esc(kg.heavy.name)+'.':"";
+ $("edge").innerHTML="Крайка "+f(P.material.edge)+" мм: <b>"+f(Math.round(R.edgeM*10)/10)+" м</b>, з запасом "+f(P.material.reserve)+"%: <b>"+
+   f(Math.round(R.edgeM*(1+P.material.reserve/100)*10)/10)+" м</b>."+(P.type==="kupe"&&P.doors.frame==="frame"?" Рамка дверей окремо, це профіль.":"")+weight;
  var hw='<table class="tbl"><tr><th>Назва</th><th>К-сть</th><th>Примітка</th></tr>';
  hardware(P,R).forEach(function(x){hw+='<tr><td>'+x.name+'</td><td class="n">'+x.qty+'</td><td>'+x.note+'</td></tr>';});
  $("hw").innerHTML=glossMark(hw+'</table><p class="small">Кількості орієнтовні, перевірте за своєю фурнітурою.</p>');
@@ -4203,12 +4477,12 @@ var HELP={
  step1:["Розміри",["Галочка «Шафа стоїть у ніші», якщо її вбудовують у заглиблення стіни: тоді вписуються розміри ніші й зазори. Заміряйте нішу в кількох місцях і беріть найменше.","Ширину й висоту можна вписати тут або тягнути вушка на кресленні.","Кількість корпусів ділить виріб на окремі коробки; секції вибираються в кроці «Наповнення».","Порожня глибина означає: порахує програма.","Корпус зазвичай збирають лежачи й піднімають. У ніші програма перевіряє, чи діагональ корпусу пройде під стелею; якщо ні, збирайте стоячи на місці.","Висока шафа без ніші: прикріпіть її до стіни кутниками, щоб не перекинулась."]],
  step2:["Матеріал",["Товщина ДСП, крайка (кромка: стрічка на торці плити), лист і пропил впливають на розміри деталей та розкрій.","Задня стінка з ХДФ рахується окремою деталлю.","«Напрямок декору» забороняє повертати деталі на листі."]],
  step3:["На чому стоїть",["Виріб стоїть на підлозі, на цоколі або на ніжках; висота корпусу перераховується.","Виріз під плінтус потрібен, коли шафа стає впритул до стіни."]],
- step4:["Двері",["Окремі двері міняють дотиком по них на кресленні. Якщо змінити кількість дверей, секцій чи ярусів, окремі налаштування скидаються.","Двері на петлях стають так, щоб кожні мали боковину чи перегородку для петель: при секціях різної ширини й двері різні.","Двері на петлях можна поділити на яруси: висота й кількість у кожного свої, 0 дверей дає відкриту нішу. На межах стоять нерухомі полиці.","Купе: виберіть, де стоять двері, скільки їх і доріжок.","Розміри профілю тут орієнтовні: впишіть свої, від виробника.","Двері на петлях: кількість, зазор, висота й низ від підлоги."]],
- step5:["Наповнення",["Угорі вибирається, на скільки секцій (частин між стінками) поділений корпус.","Вільний поділ дозволяє полицю на всю ширину, коротку стінку внизу чи відкриту частину: наповнюєте прямо на кресленні. Двері стають за стінками на всю висоту.","Полиці бувають рухомі (на полицетримачах) чи нерухомі (на конфірматах). Окрему змінюють натиском на неї.","Кнопки ＋ і − додають полиці, штанги й шухляди в кожну секцію.","Готовий набір заповнює секцію за один дотик.","Висота штанги від підлоги: для довгого одягу (пальта, сукні) 1600–1900 мм, для короткого (сорочки, піджаки) 900–1100 мм; дві штанги одна над одною беруть короткий одяг.","«Що лежатиме на полицях»: від цього залежить, якої довжини полиця не прогнеться. Стелаж спочатку рахується під книги, решта під білизну й посуд.","Зручніше пальцем: тягніть деталі на кресленні."]],
+ step4:["Двері",["Окремі двері міняють дотиком по них на кресленні. Якщо змінити кількість дверей, секцій чи ярусів, окремі налаштування скидаються.","Двері на петлях стають так, щоб кожні мали боковину чи перегородку для петель: при секціях різної ширини й двері різні.","Двері на петлях можна поділити на яруси: висота й кількість у кожного свої, 0 дверей дає відкриту нішу. На межах стоять нерухомі полиці.","Купе: виберіть, де стоять двері, скільки їх і доріжок.","Петлі: звичайні, з доводчиком або під натиск. Накладну чи напівнакладну програма визначає сама. Коли є шухляди, з’являється галочка «Петлі 165°». Розміри деталей вибір не міняє.","Розміри профілю тут орієнтовні: впишіть свої, від виробника.","Двері на петлях: кількість, зазор, висота й низ від підлоги."]],
+ step5:["Наповнення",["Угорі вибирається, на скільки секцій (частин між стінками) поділений корпус.","Вільний поділ дозволяє полицю на всю ширину, коротку стінку внизу чи відкриту частину: наповнюєте прямо на кресленні. Двері стають за стінками на всю висоту.","Полиці бувають рухомі (на полицетримачах) чи нерухомі (на конфірматах). Окрему змінюють натиском на неї.","Кнопки ＋ і − додають полиці, штанги й шухляди в кожну секцію.","Напрямні шухляд: кулькові, з доводчиком або роликові. Розміри деталей вибір не міняє; для роликових зазор і отвори звірте з паспортом.","Готовий набір заповнює секцію за один дотик.","Висота штанги від підлоги: для довгого одягу (пальта, сукні) 1600–1900 мм, для короткого (сорочки, піджаки) 900–1100 мм; дві штанги одна над одною беруть короткий одяг.","«Що лежатиме на полицях»: від цього залежить, якої довжини полиця не прогнеться. Стелаж спочатку рахується під книги, решта під білизну й посуд.","Зручніше пальцем: тягніть деталі на кресленні."]],
  step6:["Перевірка",["Тут зібрані зауваження: прогин полиць, нестача місця, двері й шухляди.","Прогин полиці рахується за її довжиною, товщиною плити й вагою на ній. Зауваження є, коли за дверима понад 5 мм, на видноті понад 3 мм.","Наприклад, ДСП 18 мм за дверима: під білизну й посуд до 880 мм, під книги до 740 мм.","Комод від 60 см: порада прикрутити до стіни. Червоне зауваження, якщо він перекинеться вже від 8 кг на висунутій шухляді (європейська норма EN 14749). Це розрахунок, не офіційне випробування.","Перегляньте їх перед порізкою."]],
  parts:["Список деталей",["Натисніть назву деталі, щоб змінити розмір чи крайку; повернути можна розрахунковий.","«Своя деталь» додає те, чого програма не порахувала.","Під списком видно приблизну вагу виробу й найважчої деталі: щоб знати, скільки людей брати на монтаж. Рахуються лише плити.","Друк, «Поділитися» й файл для Excel — під списком."]],
  drill:["Присадки",["Креслення кожної деталі з отворами: конфірмати, полицетримачі, петлі, напрямні, штанги.","Колір отвору на кресленні такий самий, як кружок у таблиці під ним. Кружки на великих деталях намальовані більшими за отвір, щоб їх було видно; точні діаметри в таблиці.","Координати в таблиці під кресленням, у міліметрах. Щоб надрукувати, спершу розгорніть «Присадки», потім «Друк» у списку деталей.","Напрямні, штанги й планки петель у різних виробників свої: звірте перед свердлінням.","Точність свердління за посібником: петлі ±0,3 мм, конфірмати й шканти ±0,5 мм, полицетримачі ±1,5 мм.","Отвір під полицетримач: на 3 мм нижче полиці, за 37 мм від країв. Планки петель теж стоять за 37 мм від переду: перевірте, чи не збігаються.","На перегородці заповнений кружок означає праву сторону, порожній — ліву."]],
- hw:["Фурнітура",["Конфірмати, ніжки, напрямні, петлі й ручки рахуються за виробом.","Шурупи задньої стінки рахуються по її краю, крок до 200 мм. У перегородки й полиці закручуйте окремо.","Петлі за висотою дверей: дві до 1000 мм, три до 1500, чотири до 2000, вище п'ять. Важкі двері звірте з таблицею виробника.","Кількості перевірте перед покупкою."]],
+ hw:["Фурнітура",["Конфірмати, ніжки, напрямні, петлі й ручки рахуються за виробом.","Кожен вид петель і напрямних стоїть окремим рядком і має свою ціну в кошторисі.","Шурупи задньої стінки рахуються по її краю, крок до 200 мм. У перегородки й полиці закручуйте окремо.","Петлі за висотою дверей: дві до 1000 мм, три до 1500, чотири до 2000, вище п'ять. Важкі двері звірте з таблицею виробника.","Кількості перевірте перед покупкою."]],
  cost:["Кошторис",["Впишіть свої ціни: вони спільні для всіх виробів і замовлень.","Робота й доставка зберігаються в цьому виробі й додаються в кошторис замовлення."]],
  sum:["Площа й залишки",["Скільки квадратних метрів у деталях і що лишиться з листів.","Натисніть на матеріал, щоб побачити розміри залишків."]],
  sheets:["Листи",["Деталі розкладаються самі, окремо за матеріалом і товщиною.","Деталь можна перетягнути на інший лист (на телефоні спершу затисніть), а дотиком повернути.","«Розкласти заново» повертає автоматичний розкрій."]],
@@ -4267,7 +4541,10 @@ var GLOSS=[
  ["gap","Зазор","зазор(?:и|у|ів|ом|ами)?","Навмисна щілина між деталями або між шафою й стіною, щоб нічого не терло й не застрягало.",""],
  ["diagonal","Діагональ","діагонал(?:ь|і|лю)","Відстань з кута в кут. Зібраний лежачи корпус піднімають, і його діагональ має пройти під стелею.",""],
  ["pullshelf","Висувна полиця","висувн(?:а|і|у|их|ої|ій|ими) полиц(?:я|і|ю|ь|ею|ями)|висувн(?:их) полиць","Полиця на напрямних, яка виїжджає вперед, як шухляда без стінок.",""],
- ["diameter","Ø (діаметр)","Ø","Знак діаметра: Ø5 означає отвір 5 мм завширшки.",""]
+ ["diameter","Ø (діаметр)","Ø","Знак діаметра: Ø5 означає отвір 5 мм завширшки.",""],
+ ["softclose","Доводчик","доводчик(?:а|и|ом|ів)?","Гальмо в петлі чи напрямній: двері або шухляда в кінці самі тихо зачиняються й не грюкають.",""],
+ ["halfoverlay","Напівнакладна петля","напівнакладн(?:а|і|у|их|ої|ими)","Петля для дверей на перегородці: двері накривають лише половину її товщини, щоб поруч стали сусідні. На боковині ставлять накладну: двері накривають її всю.",""],
+ ["pushlatch","Штовхач","штовхач(?:а|і|ем|ів)?","Маленький механізм усередині шафи: натиснули на двері без ручки, і він їх відштовхує.",""]
 ];
 function glossItem(id){for(var i=0;i<GLOSS.length;i++){if(GLOSS[i][0]===id)return {id:id,w:GLOSS[i][1],t:GLOSS[i][3],pic:GLOSS[i][4]};}return null;}
 function glossAll(){return GLOSS.map(function(g){return glossItem(g[0]);});}
@@ -4357,6 +4634,11 @@ document.addEventListener("keydown",function(ev){
 });
 /* ---- Версія й «Що нового». Після кожного оновлення: новий номер і запис ПЕРШИМ у списку ---- */
 var CHANGES=[
+ ["2.16","13.12.2026",[
+  "Петлі на вибір: звичайні, з доводчиком або під натиск без ручок (крок «Двері»). Біля шухляд можна поставити петлі 165°.",
+  "Напрямні на вибір: кулькові, з доводчиком або роликові (крок «Наповнення»). Кожен вид має свою ціну в кошторисі.",
+  "Двері на перегородці тепер рахуються з напівнакладними петлями, а не накладними. Перевірте ціни в кошторисі.",
+  "У «Перевірці» з’явились поради: що краще, що можна й чого не варто."],2],
  ["2.15","13.12.2026",[
   "Прогин полиць тепер числом: «прогнеться приблизно на 9 мм», і до якої довжини її скоротити. У кроці «Наповнення» виберіть, що лежатиме на полицях: легкі речі, білизна й посуд чи книги.",
   "Комод від 60 см: порада прикрутити до стіни й кутики у фурнітурі. Якщо комод нестійкий і сам (вузький, легкий), це вже зауваження.",
@@ -4484,7 +4766,9 @@ function renderOrderSheets(){
   var m=g.material,sheets=ORD.lay[g.key]||[];
   S={sheetL:m.sheetL,sheetW:m.sheetW,kerf:m.kerf,trim:Math.max(0,m.trim),grain:m.grain,reserve:m.reserve,t:g.th};
   h+='<div class="sumline"><b>'+g.label+':</b> '+sheets.length+' лист(и), з запасом '+m.reserve+'%: <b>'+sheetsWithReserve({material:m},sheets)+'</b></div><div class="ogrid">';
-  for(i=0;i<sheets.length;i++){no++;var big=ORD.big===String(no);h+='<button type="button" class="osh'+(big?" big":"")+'" data-a="oBig" data-id="'+no+'" aria-pressed="'+big+'"><span class="shtitle"><b>Лист '+no+'</b> <span class="small">заповнено '+fillPct(sheets[i])+'%</span></span><span class="osheet">'+sheetSvg(sheets[i],"o"+gi,i,"print",false,700)+'</span></button>';}
+  for(i=0;i<sheets.length;i++){no++;var big=ORD.big===String(no);h+='<button type="button" class="osh'+(big?" big":"")+'" data-a="oBig" data-id="'+no+
+    '" aria-pressed="'+big+'"><span class="shtitle"><b>Лист '+no+'</b> <span class="small">заповнено '+fillPct(sheets[i])+'%</span></span><span class="osheet">'+
+    sheetSvg(sheets[i],"o"+gi,i,"print",false,700)+'</span></button>';}
   h+='</div>';
  });
  $("oSheets").innerHTML=h+'<p class="small">Натисніть на лист, щоб збільшити. Номер на деталі: виріб і деталь зі списку. Ручні переміщення деталей на листах окремих виробів тут не враховуються: листи розкладаються разом заново.</p>';
@@ -4499,7 +4783,8 @@ function renderOrder(){
  $("oItems").innerHTML='<div class="row noprint"><button type="button" class="q noprint" data-a="help" data-id="together" aria-label="Підказка: разом по замовленню">?</button><span class="small">Що тут і як рахується</span></div>'+h;
  h='<table class="tbl"><tr><th>№</th><th>Деталь</th><th>Довжина</th><th>Ширина</th><th>Тов.</th><th>К-сть</th><th>Крайка</th><th>Примітка</th></tr>';
  o.parts.forEach(function(p){
-  h+='<tr><td>'+p.pos+'</td><td>'+esc(p.name)+'</td><td class="n">'+p.L+'</td><td class="n">'+(p.W===null?"—":p.W)+'</td><td class="n">'+(p.th===null?"—":f(p.th))+'</td><td class="n">'+p.qty+'</td><td>'+(p.mat?shortEdges(p):"—")+'</td><td>'+esc(p.note)+'</td></tr>';
+  h+='<tr><td>'+p.pos+'</td><td>'+esc(p.name)+'</td><td class="n">'+p.L+'</td><td class="n">'+(p.W===null?"—":p.W)+'</td><td class="n">'+
+    (p.th===null?"—":f(p.th))+'</td><td class="n">'+p.qty+'</td><td>'+(p.mat?shortEdges(p):"—")+'</td><td>'+esc(p.note)+'</td></tr>';
  });
  $("oParts").innerHTML=h+'</table><p class="sumline">Крайка разом: <b>'+f(Math.round(o.edgeM*10)/10)+' м</b></p>';
  h='<table class="tbl"><tr><th>Назва</th><th>К-сть</th><th>Примітка</th></tr>';
@@ -4552,7 +4837,8 @@ function drillHtml(){
    if(!seen[key]){seen[key]={k:x.kind,d:x.d,face:x.face,at:[]};rows.push(seen[key]);}
    seen[key].at.push(x);
   });
-  rows.forEach(function(x){h+='<tr><td><span class="hname">'+holeDot(x.k,x.face)+'<b>'+HOLE_NAMES[x.k]+'</b></span><div class="small">'+x.at.length+' отв. Ø'+x.d+', '+x.face+'</div></td><td>'+holeLines(x.at)+'</td></tr>';});
+  rows.forEach(function(x){h+='<tr><td><span class="hname">'+holeDot(x.k,x.face)+'<b>'+HOLE_NAMES[x.k]+'</b></span><div class="small">'+x.at.length+' отв. Ø'+
+    x.d+', '+x.face+'</div></td><td>'+holeLines(x.at)+'</td></tr>';});
   h+='</table></div>'+(d.pos===6?'<p class="small">Чашка петлі Ø35, глибина 12–13 мм.</p>':"")+'</div>';
  });
  return h;
@@ -4577,12 +4863,14 @@ function askSvg(){
  var H=P.niche.on?P.niche.H:P.size.H,zones="";
  R.carcasses.forEach(function(cc,c){
   cc.sections.forEach(function(s,k){
-   zones+='<rect class="asksec'+(c===V.ask.c&&k===V.ask.k?" on":"")+'" data-c="'+c+'" data-s="'+k+'" x="'+(cc.x+s.x)+'" y="'+(H-R.legs-cc.height)+'" width="'+Math.max(s.w,0)+'" height="'+Math.max(cc.height,0)+'"/>';
+   zones+='<rect class="asksec'+(c===V.ask.c&&k===V.ask.k?" on":"")+'" data-c="'+c+'" data-s="'+k+'" x="'+(cc.x+s.x)+'" y="'+(H-R.legs-cc.height)+'" width="'+
+     Math.max(s.w,0)+'" height="'+Math.max(cc.height,0)+'"/>';
   });
  });
  return miniSvg().replace("</svg>",zones+"</svg>");
 }
-function askQuick(act,list,now){return '<div class="row">'+list.map(function(v){return '<button type="button" data-a="ask" data-act="'+act+'" data-v="'+v[0]+'" aria-pressed="'+(now===v[0])+'">'+v[1]+'</button>';}).join("")+'</div>';}
+function askQuick(act,list,now){return '<div class="row">'+list.map(function(v){return '<button type="button" data-a="ask" data-act="'+act+'" data-v="'+v[0]+
+  '" aria-pressed="'+(now===v[0])+'">'+v[1]+'</button>';}).join("")+'</div>';}
 function askStepper(field,label,value,most){
  function b(d,sign,off){return '<button type="button" data-a="askStep" data-f="'+field+'" data-d="'+d+'"'+(off?" disabled":"")+' aria-label="'+(d<0?"менше":"більше")+'">'+sign+'</button>';}
  return '<div class="stepper"><span>'+label+'</span>'+b(-1,"−",value<=0)+'<b>'+value+'</b>'+b(1,"+",value>=most)+'</div>';
@@ -4591,7 +4879,9 @@ function askField(key,label,value){return '<label class="fld"><span>'+label+', �
 function askHtml(){
  var a=V.ask,t=P.type,sub=P.sub,n=R.carcasses.length,cc=R.carcasses[a.c],sec=cc.sections[a.k],m=cc.sections.length;
  var h=t==="shelving"||sub?"":'<label class="askniche"><input type="checkbox" data-q="niche.on"'+(P.niche.on?" checked":"")+'> Шафа стоїть у ніші</label>';
- h+=P.niche.on?'<div class="grid three">'+askField("niche.W","Ширина ніші",P.niche.W)+askField("niche.H","Висота ніші",P.niche.H)+askField("niche.D","Глибина ніші",P.niche.D)+'</div>':'<div class="grid three">'+askField("size.W","Ширина",P.size.W)+askField("size.H","Висота",P.size.H)+askField("depth","Глибина",depthOf(P))+'</div>';
+ h+=P.niche.on?'<div class="grid three">'+askField("niche.W","Ширина ніші",P.niche.W)+askField("niche.H","Висота ніші",P.niche.H)+
+   askField("niche.D","Глибина ніші",P.niche.D)+'</div>':'<div class="grid three">'+askField("size.W","Ширина",P.size.W)+askField("size.H","Висота",P.size.H)+
+   askField("depth","Глибина",depthOf(P))+'</div>';
  h+='<div class="grid">'+askField("material.t","Товщина ДСП",P.material.t)+'</div><p class="small">Усередині по глибині: '+Math.round(R.carcasses[0].innerD)+' мм.</p>';
  if(t!=="komod")h+='<div class="row"><button type="button" data-a="ask" data-act="free">Порожня: поділю сам на кресленні</button></div>';
  if(n>1)h+='<p class="small">Шафа ширша за лист ДСП, тому вона з '+n+' корпусів.</p>';
@@ -4713,7 +5003,7 @@ var LESSONS=[
   {t:"Прокрутіть до «Списку деталей» і торкніться будь-якого рядка: там міняють розміри й крайку.",at:"#pParts",event:"part",stay:true}
  ]},
  {name:"Наповнення й двері",start:function(){learnCabinet(1800,2200,"Наповнення");},
-  end:"Шафа під ваші речі готова. У «Перевірці» є зауваження: шухлядам за розпашними дверима потрібні особливі петлі. Такі підказки читайте перед порізкою. А в кроці «Наповнення» можна вибрати, що лежатиме на полицях: від цього залежить зауваження про прогин.",tasks:[
+  end:"Шафа під ваші речі готова. У «Перевірці» є зауваження: шухлядам за розпашними дверима потрібні особливі петлі. Такі підказки читайте перед порізкою. А в кроці «Наповнення» можна вибрати, що лежатиме на полицях (від цього залежить зауваження про прогин) і які напрямні в шухляд. Вид петель вибирається в кроці «Двері».",tasks:[
   {t:"Поділіть шафу на 3 секції: натисніть «+» біля «Секцій» двічі.",at:'[data-k="mSec"][aria-label="більше"]',
    ok:function(){return P.carcasses[0].sections.length===3;}},
   {t:"У першій секції відкрийте «Готовий набір» і виберіть «Під вішаки».",at:'select[data-tpl][data-s="0"]',
@@ -4911,7 +5201,8 @@ function update(bodyToo){
  renderFront();renderIso();renderSide();renderParts();renderDrill();renderSheets();applyView();
  learnCheck();
 }
-function goHome(){if(!(V.learn&&V.learn.order))learnStop();V.ask=null;V.naming=null;banner("");P=null;R=null;ORD=null;V.adding=null;layFor=null;closeMenu();V.expanded=null;V.confirmDel=null;showScreen("projects");renderProjects();learnCheck();}
+function goHome(){if(!(V.learn&&V.learn.order))learnStop();V.ask=null;V.naming=null;banner("");P=null;R=null;ORD=null;V.adding=null;layFor=null;closeMenu();
+  V.expanded=null;V.confirmDel=null;showScreen("projects");renderProjects();learnCheck();}
 function openProject(p){
  if(!(V.learn&&V.learn.order))learnStop();
  P=p;layFor=null;V.drill=false;V.sideSec=0;V.part=null;V.showDoors=false;$("cDoors").checked=false;cur={g:null,s:0};resetView();
@@ -5166,7 +5457,8 @@ document.addEventListener("click",function(ev){
  if(ab){
   var act=ab.getAttribute("data-act");
   if(fillAction(act,ab.getAttribute("data-v")))return;
-  if(act==="rotpiece"){var rm=pm?rotatePiece(pm):"";closeMenu();saveLayout();renderSheets();if(rm){var mm=$("sheetMsg");if(mm){mm.textContent=rm;mm.style.color=/Не влазить|більша/.test(rm)?"#a3351c":"";}}return;}
+  if(act==="rotpiece"){var rm=pm?rotatePiece(pm):"";closeMenu();saveLayout();renderSheets();if(rm){var mm=$("sheetMsg");if(mm){mm.textContent=rm;
+    mm.style.color=/Не влазить|більша/.test(rm)?"#a3351c":"";}}return;}
   if(act==="hide"&&selUid){hidePart(selUid,selPos);selUid=null;}
   else if(act==="hidepos"&&selPos!==null){hiddenPos[selPos]=true;selUid=null;}
   else if(act==="only"&&selUid){onlyUid=partKey(selUid,selPos);}
@@ -5219,10 +5511,12 @@ document.addEventListener("click",function(ev){
   }
   else if(name==="frame"){setDoorFrame(P,a.getAttribute("data-v"));V.fresh=false;commit();}
   else if(name==="gaps"){var z=a.getAttribute("data-v")==="0";P.gaps={side:z?0:10,mid:z?0:2,top:z?0:10};V.fresh=false;commit();}
-  else if(name==="saveProfile"){var nm=$("profName").value.trim();if(!nm){banner("Впишіть назву варіанта дверей.");return;}banner(store.saveProfile(nm,P.doors)?"":"Не вдалося зберегти варіант: пам'ять браузера недоступна.");update();}
+  else if(name==="saveProfile"){var nm=$("profName").value.trim();if(!nm){banner("Впишіть назву варіанта дверей.");return;}
+    banner(store.saveProfile(nm,P.doors)?"":"Не вдалося зберегти варіант: пам'ять браузера недоступна.");update();}
   else if(name==="useProfile"){var pf=store.profiles()[+a.getAttribute("data-i")];if(pf){applyProfile(P,pf);V.fresh=false;commit();}}
   else if(name==="delProfile"){var dp=store.profiles()[+a.getAttribute("data-i")];if(dp){store.removeProfile(dp.name);update();}}
-  else if(name==="copyThis"){if(V.learn){banner("Пробна шафа не копіюється.");return;}persist();var cp=store.copy(P.id);if(cp){V.fresh=false;openProject(cp);banner("Це копія в тому самому замовленні: міняйте сміливо, оригінал лишився.");}}
+  else if(name==="copyThis"){if(V.learn){banner("Пробна шафа не копіюється.");return;}persist();var cp=store.copy(P.id);if(cp){V.fresh=false;openProject(cp);
+    banner("Це копія в тому самому замовленні: міняйте сміливо, оригінал лишився.");}}
   else if(name==="part"){V.part=a.getAttribute("aria-expanded")==="true"?null:id;renderParts();learnDid("part");}
   else if(name==="partClose"){V.part=null;renderParts();}
   else if(name==="partReset"){var pr=partRow(V.part);if(pr){resetPart(P,pr.ids);commit();}}
@@ -5247,12 +5541,14 @@ document.addEventListener("click",function(ev){
  if(!(e.closest&&e.closest("#ctx")))closeMenu();
  if(e.id==="bShowAll"){resetView();applyView();return;}
  if(e.id==="bPrint"){$("sideBox").open=true;window.print();return;}
- if(e.id==="bZoom"){var big=$("front").className.indexOf("zoom")<0;$("front").className="draw"+(big?" zoom":"");e.textContent=big?"Зменшити":"Збільшити";e.setAttribute("aria-pressed",String(big));return;}
+ if(e.id==="bZoom"){var big=$("front").className.indexOf("zoom")<0;$("front").className="draw"+(big?" zoom":"");e.textContent=big?"Зменшити":"Збільшити";
+   e.setAttribute("aria-pressed",String(big));return;}
  if(e.id==="bCsv"){download(P.name+".csv",partsCsv(R),"text/csv;charset=utf-8");return;}
  if(e.id==="bShare"){
   var txt=shareText();
   if(navigator.share){navigator.share({title:"Список деталей",text:txt}).catch(function(){});}
-  else if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(function(){$("shareMsg").textContent="Список скопійовано, вставте його в месенджер.";},function(){$("shareMsg").textContent="Не вдалося скопіювати.";});}
+  else if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(function(){
+    $("shareMsg").textContent="Список скопійовано, вставте його в месенджер.";},function(){$("shareMsg").textContent="Не вдалося скопіювати.";});}
   else{$("shareMsg").textContent="Ця програма перегляду не вміє ділитися.";}
   return;
  }
