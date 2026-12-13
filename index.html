@@ -1924,13 +1924,42 @@ function applyTemplate(p,c,k,name){
 }
 /* приклад для щойно вибраного типу: ширина, висота, набори секцій */
 var EXAMPLES={kupe:[1800,2400,["hang","shelves"]],hinged:[1200,2200,["hang","shelves"]],open:[1500,2100,["hall","shelves","hang"]],shelving:[700,2000,["shelves"]],komod:[800,850,[]],tumba:[800,600,[1,1]],antresol:[1200,450,[0,0]]};
+/* наповнення секцій: назва набору, число полиць або власні поля секції */
+function fillSections(p,list){
+ if(list.length>1)resizeProject(p,1,list.length);
+ delete p.spare;
+ list.forEach(function(x,k){
+  var sec=p.carcasses[0].sections[k],key;
+  if(typeof x==="number")sec.shelves=x;
+  else if(typeof x==="string")applyTemplate(p,0,k,x);
+  else for(key in x)sec[key]=Array.isArray(x[key])?x[key].slice():x[key];
+ });
+}
+/* готові вироби під типами: id, назва, тип, [ширина, висота, глибина], секції.
+   Розміри звичні для таких меблів, людина міняє їх під себе */
+var PRESETS=[
+ ["penal","Пенал","hinged",[450,2400,500],["shelves"]],
+ ["books","Шафа для книг","shelving",[700,2000,300],["shelves"]],
+ ["tv","Тумба під ТВ","tumba",[1400,500,400],[1,0,1]],
+ ["night","Приліжкова тумба","komod",[400,450,350],[{dr:2}]],
+ ["shoes","Взуттєва тумба","tumba",[800,950,350],[3]],
+ ["kids","Дитяча шафа","hinged",[800,2100,530],[{shelves:2,z:[1200,1600],rods:1,rz:[1100],dr:2}]]];
+function presetOf(id){return PRESETS.filter(function(x){return x[0]===id;})[0]||null;}
+function presetProject(s){
+ var p=newProject(s[2],s[1]);
+ p.size={W:s[3][0],H:s[3][1]};p.depth=s[3][2];
+ fillSections(p,s[4]);
+ if(p.type==="komod")p.base.kind="legs";
+ /* під телевізором: двері на кожну секцію, середніх нема — відкрита ніша */
+ if(s[0]==="tv"){p.hinged.count=3;p.carcasses[0].doorSet={"0_1":{off:true}};}
+ return p;
+}
 function exampleProject(type){
+ var s=presetOf(type);
+ if(s)return presetProject(s);
  var p=newProject(type),e=EXAMPLES[p.sub||p.type];
  p.size={W:e[0],H:e[1]};
- if(e[2].length>1)resizeProject(p,1,e[2].length);
- delete p.spare;
- /* число замість назви набору: стільки полиць */
- e[2].forEach(function(name,k){if(typeof name==="number")p.carcasses[0].sections[k].shelves=name;else applyTemplate(p,0,k,name);});
+ fillSections(p,e[2]);
  /* двері-купе забирають частину глибини: щоб вішаки вміщались */
  if(p.type==="kupe")p.depth=600;
  if(p.type==="komod")p.base.kind="legs";
@@ -3774,7 +3803,7 @@ function renderProjects(){
   if(V.naming===o.id)h+='<div class="row"><label class="fld newname"><span>Назва замовлення</span><input type="text" id="newName" data-rename-order="'+esc(o.id)+'" value="" maxlength="80" placeholder="наприклад, Квартира Петренка"></label></div>';
   o.items.forEach(function(it){h+=productRow(it);});
   h+=btn("add","＋ Додати виріб",id+' aria-expanded="'+(V.adding===o.id)+'"',V.adding===o.id);
-  if(V.adding===o.id)h+='<div class="row"><b>Виберіть тип виробу</b><button type="button" class="q noprint" data-a="help" data-id="types" aria-label="Підказка: типи виробів">?</button></div><div class="opts">'+TYPE_CARDS.map(function(c){return '<button type="button" class="opt" data-a="addType" data-v="'+c[0]+'"'+id+'><b>'+c[1]+'</b><small>'+c[2]+'</small></button>';}).join("")+'</div>';
+  if(V.adding===o.id)h+='<div class="row"><b>Виберіть тип виробу</b><button type="button" class="q noprint" data-a="help" data-id="types" aria-label="Підказка: типи виробів">?</button></div><div class="opts">'+TYPE_CARDS.map(function(c){return '<button type="button" class="opt" data-a="addType" data-v="'+c[0]+'"'+id+'><b>'+c[1]+'</b><small>'+c[2]+'</small></button>';}).join("")+'</div><div class="row"><b>Або готовий:</b>'+PRESETS.map(function(s){return '<button type="button" data-a="addType" data-v="'+s[0]+'"'+id+'>'+s[1]+'</button>';}).join("")+'</div>';
   h+='</section>';
  });
  renderNews();
@@ -4108,7 +4137,7 @@ var HELP={
  sheets:["Листи",["Деталі розкладаються самі, окремо за матеріалом і товщиною.","Деталь можна перетягнути на інший лист (на телефоні спершу затисніть), а дотиком повернути.","«Розкласти заново» повертає автоматичний розкрій."]],
  orders:["Замовлення",["Кнопка «Навчання»: короткі уроки із завданнями на пробних виробах; ваші замовлення не чіпаються.","Слова, підкреслені пунктиром, мають пояснення: торкніться слова. Усі слова з пошуком: кнопка «Словничок» унизу цієї підказки.","Замовлення: кілька виробів разом, наприклад меблі на всю квартиру.","Кнопка «Навчитися за 3 хвилини»: пробна шафа й п'ять завдань унизу екрана. Пробна шафа не зберігається.","Нове замовлення одразу просить назву; виріб відкривається натиском на картку.","«＋ Додати виріб» питає тип; далі тип не міняється.","«Разом по замовленню»: усі деталі, фурнітура, кошторис і спільні листи.","«⋯» біля замовлення: назва, копія, файл, видалення. «⋯» біля виробу: те саме для виробу."]],
  ask:["Новий виріб",["Тут лише головне: розміри, секції, наповнення й двері. Усе вже заповнене.","Галочка «Шафа стоїть у ніші»: тоді вписуєте розміри ніші. «Порожня: поділю сам на кресленні» дає шафу без начинки для вільного поділу.","Торкніться секції на кресленні, щоб налаштувати саме її.","«Створити» відкриває виріб із цими налаштуваннями, «Пропустити» — готовий приклад. Далі все редагується."]],
- types:["Які бувають вироби",["Шафа-купе: розсувні двері. Шафа з дверима: двері на петлях.","Відкрита шафа: штанги й полиці без дверей. Стелаж: самі полиці.","Комод: низький, із шухлядами й накладними фасадами.","Тумба: низька, з двома дверцятами, на ніжках. Антресоль: окрема шафка під стелею.","Одразу з’явиться готовий приклад, переробляйте під себе. Тип потім не міняється: потрібен інший, додайте новий виріб."]],
+ types:["Які бувають вироби",["Шафа-купе: розсувні двері. Шафа з дверима: двері на петлях.","Відкрита шафа: штанги й полиці без дверей. Стелаж: самі полиці.","Комод: низький, із шухлядами й накладними фасадами.","Тумба: низька, з двома дверцятами, на ніжках. Антресоль: окрема шафка під стелею.","«Або готовий»: пенал, шафа для книг, тумба під ТВ (посередині відкрита ніша), приліжкова тумба з двома шухлядами, взуттєва тумба, дитяча шафа. Це ті самі вироби з уже підібраними розмірами й наповненням.","Одразу з’явиться готовий приклад, переробляйте під себе. Тип потім не міняється: потрібен інший, додайте новий виріб."]],
  together:["Разом по замовленню",["Деталі всіх виробів. Номер «2.5» означає: виріб 2, деталь 5.","Плити однакової товщини й розміру листа розкладаються на спільні листи, тож відходів менше.","Листи стоять поруч: натисніть на лист, щоб збільшити, ще раз, щоб зменшити. Друкуються великими.","Ціни спільні з виробами; роботу й доставку вписують у кожному виробі.","Листи тут складаються заново: перекладання деталей вручну в окремих виробах не враховується."]],
  save:["Збереження",["Замовлення зберігаються самі в цьому браузері.","«↶ Скасувати» повертає попередній крок, «⋯» → «Копія» робить другий варіант.","«⋯» → «У файл» і «Відкрити з файлу» переносять виріб на інший пристрій.","Усе замовлення: «⋯» біля його назви, «Зберегти у файл»."]]
 };
@@ -4250,6 +4279,8 @@ document.addEventListener("keydown",function(ev){
 });
 /* ---- Версія й «Що нового». Після кожного оновлення: новий номер і запис ПЕРШИМ у списку ---- */
 var CHANGES=[
+ ["2.14","13.12.2026",[
+  "Готові вироби: під типами в «Додати виріб» є пенал, шафа для книг, тумба під ТВ, приліжкова й взуттєва тумби, дитяча шафа. Розміри й наповнення потім міняєте під себе."],5],
  ["2.13","13.12.2026",[
   "Навчання: п'ять коротких уроків по кнопці «Навчання»: перша шафа, наповнення й двері, ніша, підготовка до порізки, замовлення на квартиру.",
   "Пробні шафи й пробне замовлення не зберігаються, ваші замовлення не чіпаються. Пройдені уроки позначені галочкою.",
@@ -4500,7 +4531,8 @@ function askRender(){
  V.ask.c=Math.min(V.ask.c,R.carcasses.length-1);
  V.ask.k=Math.min(V.ask.k,R.carcasses[V.ask.c].sections.length-1);
  V.showDoors=P.type==="kupe"||P.type==="hinged";
- $("askTitle").textContent="Новий виріб: "+typeName(P.sub||P.type).toLowerCase();
+ var set=presetOf(V.ask.type),what=set?set[1]:typeName(P.sub||P.type);
+ $("askTitle").textContent="Новий виріб: "+what.charAt(0).toLowerCase()+what.slice(1);
  $("askDraw").innerHTML=askSvg();
  $("askBody").innerHTML=askHtml();
 }
@@ -4516,8 +4548,14 @@ function askSet(key,value){
  else{setValue(key,Number(value));askFit();}
  askRender();
 }
+/* набір міг прибрати якісь двері: після іншого поділу це були б не ті двері */
+function askAllDoors(){
+ if(!P.carcasses.some(function(car){return car.doorSet;}))return;
+ P.hinged.count=null;P.carcasses.forEach(function(car){delete car.doorSet;});
+}
 function askAct(act,v){
  var a=V.ask;
+ if(act==="free"||act==="count")askAllDoors();
  if(act==="free"){P.carcasses.forEach(function(car){car.tree=freeLeaf();});askDone(true);return;}
  if(act==="pick"){a.c=v.c;a.k=v.k;}
  else if(act==="count"){
@@ -4635,7 +4673,7 @@ var LESSONS=[
    var oid=store.addOrder("Квартира (навчання)"),p=exampleProject("hinged");
    p.order=oid;store.save(p);V.learn.order=oid;
    V.fresh=false;goHome();
-  },end:"Так збираються меблі на всю квартиру: спільні деталі, фурнітура, кошторис і листи.",tasks:[
+  },end:"Так збираються меблі на всю квартиру: спільні деталі, фурнітура, кошторис і листи. Пенал, тумбу під ТВ чи приліжкову тумбу не треба робити з нуля: вони є під типами, у рядку «Або готовий».",tasks:[
   {t:"У замовленні «Квартира (навчання)» вже є шафа. Натисніть «＋ Додати виріб», виберіть «Комод» і натисніть «Створити» або «Пропустити».",at:'[data-a="add"]',
    ok:function(){return store.orderProducts(V.learn.order).length>=2;}},
   {t:"Поверніться до замовлень: кнопка «Мої замовлення» вгорі.",at:'#screenProject [data-a="home"]',
