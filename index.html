@@ -334,6 +334,8 @@ button.link{border:none;background:none;padding:6px 0;min-height:36px;text-decor
 /* навчання: смужка завдання внизу; меню креслення лягає поверх неї */
 #learn{position:fixed;left:0;right:0;bottom:0;z-index:45;background:var(--tape2);border-top:2px solid var(--ink);padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:center;max-height:40vh;overflow:auto}
 #learn[hidden]{display:none}
+#learn{max-height:70vh;overflow:auto}
+#learn .row{flex-wrap:wrap}
 #learn p{margin:0;max-width:620px;line-height:1.4}
 body.learning{padding-bottom:180px}
 .learnmark{outline:3px solid var(--tape);outline-offset:2px;scroll-margin-top:60px}
@@ -364,7 +366,7 @@ body.learning{padding-bottom:180px}
 <div id="screenProjects" class="noprint">
 <header class="tape"><h1>Конструктор шаф</h1><p>Шафи й комоди: деталі, креслення, розкрій. Працює без інтернету.</p></header>
 <div class="page">
-<div class="row" style="margin-bottom:12px"><button type="button" class="primary" data-a="new">＋ Нове замовлення</button><button type="button" data-a="import">Відкрити з файлу</button><button type="button" data-a="learn">Навчитися за 3 хвилини</button><button type="button" class="q noprint" data-a="help" data-id="all" aria-label="Підказка: як користуватись">?</button></div>
+<div class="row" style="margin-bottom:12px"><button type="button" class="primary" data-a="new">＋ Нове замовлення</button><button type="button" data-a="import">Відкрити з файлу</button><button type="button" data-a="learn">Навчання</button><button type="button" class="q noprint" data-a="help" data-id="all" aria-label="Підказка: як користуватись">?</button></div>
 <div id="news"></div>
 <div id="projects"></div>
 </div>
@@ -4102,7 +4104,7 @@ var HELP={
  cost:["Кошторис",["Впишіть свої ціни: вони спільні для всіх виробів і замовлень.","Робота й доставка зберігаються в цьому виробі й додаються в кошторис замовлення."]],
  sum:["Площа й залишки",["Скільки квадратних метрів у деталях і що лишиться з листів.","Натисніть на матеріал, щоб побачити розміри залишків."]],
  sheets:["Листи",["Деталі розкладаються самі, окремо за матеріалом і товщиною.","Деталь можна перетягнути на інший лист (на телефоні спершу затисніть), а дотиком повернути.","«Розкласти заново» повертає автоматичний розкрій."]],
- orders:["Замовлення",["Слова, підкреслені пунктиром, мають пояснення: торкніться слова. Усі слова з пошуком: кнопка «Словничок» унизу цієї підказки.","Замовлення: кілька виробів разом, наприклад меблі на всю квартиру.","Кнопка «Навчитися за 3 хвилини»: пробна шафа й п'ять завдань унизу екрана. Пробна шафа не зберігається.","Нове замовлення одразу просить назву; виріб відкривається натиском на картку.","«＋ Додати виріб» питає тип; далі тип не міняється.","«Разом по замовленню»: усі деталі, фурнітура, кошторис і спільні листи.","«⋯» біля замовлення: назва, копія, файл, видалення. «⋯» біля виробу: те саме для виробу."]],
+ orders:["Замовлення",["Кнопка «Навчання»: короткі уроки із завданнями на пробних виробах; ваші замовлення не чіпаються.","Слова, підкреслені пунктиром, мають пояснення: торкніться слова. Усі слова з пошуком: кнопка «Словничок» унизу цієї підказки.","Замовлення: кілька виробів разом, наприклад меблі на всю квартиру.","Кнопка «Навчитися за 3 хвилини»: пробна шафа й п'ять завдань унизу екрана. Пробна шафа не зберігається.","Нове замовлення одразу просить назву; виріб відкривається натиском на картку.","«＋ Додати виріб» питає тип; далі тип не міняється.","«Разом по замовленню»: усі деталі, фурнітура, кошторис і спільні листи.","«⋯» біля замовлення: назва, копія, файл, видалення. «⋯» біля виробу: те саме для виробу."]],
  ask:["Новий виріб",["Тут лише головне: розміри, секції, наповнення й двері. Усе вже заповнене.","Галочка «Шафа стоїть у ніші»: тоді вписуєте розміри ніші. «Порожня: поділю сам на кресленні» дає шафу без начинки для вільного поділу.","Торкніться секції на кресленні, щоб налаштувати саме її.","«Створити» відкриває виріб із цими налаштуваннями, «Пропустити» — готовий приклад. Далі все редагується."]],
  types:["Які бувають вироби",["Шафа-купе: розсувні двері. Шафа з дверима: двері на петлях.","Відкрита шафа: штанги й полиці без дверей. Стелаж: самі полиці.","Комод: низький, із шухлядами й накладними фасадами.","Тумба: низька, з двома дверцятами, на ніжках. Антресоль: окрема шафка під стелею.","Одразу з’явиться готовий приклад, переробляйте під себе. Тип потім не міняється: потрібен інший, додайте новий виріб."]],
  together:["Разом по замовленню",["Деталі всіх виробів. Номер «2.5» означає: виріб 2, деталь 5.","Плити однакової товщини й розміру листа розкладаються на спільні листи, тож відходів менше.","Листи стоять поруч: натисніть на лист, щоб збільшити, ще раз, щоб зменшити. Друкуються великими.","Ціни спільні з виробами; роботу й доставку вписують у кожному виробі.","Листи тут складаються заново: перекладання деталей вручну в окремих виробах не враховується."]],
@@ -4246,6 +4248,9 @@ document.addEventListener("keydown",function(ev){
 });
 /* ---- Версія й «Що нового». Після кожного оновлення: новий номер і запис ПЕРШИМ у списку ---- */
 var CHANGES=[
+ ["2.13","13.12.2026",[
+  "Навчання: п'ять коротких уроків по кнопці «Навчання»: перша шафа, наповнення й двері, ніша, підготовка до порізки, замовлення на квартиру.",
+  "Пробні шафи й пробне замовлення не зберігаються, ваші замовлення не чіпаються. Пройдені уроки позначені галочкою."],2],
  ["2.12","13.12.2026",[
   "Зрозуміліші написи: крок «На чому стоїть» замість «Низ», «місце» замість «відділення», «Показати двері», «впишіть ціни» замість «0 грн».",
   "На кресленні не повторюються однакові розміри.",
@@ -4329,7 +4334,7 @@ function renderNews(){
  var c=CHANGES[0];
  $("news").innerHTML=seenVersion()===VERSION
   ?'<p class="small">'+versionText(c)+' · <button type="button" class="link" data-a="help" data-id="news">Що нового</button></p>'
-  :'<div class="ok newsbox"><b>Що нового. '+versionText(c)+'</b>'+shortList(c)+'<button type="button" data-a="seeNews">Зрозуміло</button></div>';
+  :'<div class="ok newsbox"><b>Що нового. '+versionText(c)+'</b>'+shortList(c)+(c[3]?'<button type="button" class="primary" data-a="lesson" data-id="'+c[3]+'">Пройти навчання (3 хв)</button> ':"")+'<button type="button" data-a="seeNews">Зрозуміло</button></div>';
 }
 function seeNews(){try{foldStore.setItem(SEEN_KEY,VERSION);}catch(e){}renderNews();}
 /* ---- Екран «Разом по замовленню» ---- */
@@ -4343,7 +4348,7 @@ function openOrder(id){
  banner("");closeMenu();P=null;R=null;layFor=null;
  var o=orderCalc(store.orderProducts(id));
  ORD={id:id,name:orderTitle(id),o:o,lay:orderLayout(o),big:null};
- showScreen("order");navEnter();renderOrder();
+ showScreen("order");navEnter();renderOrder();learnCheck();
 }
 function orderCostHtml(){
  var e=orderEstimate(ORD.o,ORD.lay,store.prices()),h='<table class="tbl cost"><tr><th>Що</th><th>Кількість</th><th>Ціна за одиницю</th><th>Сума</th></tr>';
@@ -4439,7 +4444,7 @@ function renderDrill(){
  $("drill").innerHTML=V.drill?glossMark(drillHtml()):"";
  applyFold("pDrill");
 }
-function showDrill(on){V.drill=!!on;renderDrill();}
+function showDrill(on){V.drill=!!on;renderDrill();learnCheck();}
 /* ---- Опитувальник перед новим виробом: головне одним екраном ---- */
 /* чернетка живе в P, доки не натиснули «Створити»; у пам'ять не пишеться */
 var ASK_FILLS={shelving:["shelves","linen","shoes"],low:["shelves","empty"],def:["hang","hang2","shelves","mix","hangdr"]};
@@ -4552,66 +4557,177 @@ document.addEventListener("click",function(ev){
 document.addEventListener("change",function(ev){
  if(V.ask&&ev.target.getAttribute&&ev.target.getAttribute("data-q"))askSet(ev.target.getAttribute("data-q"),ev.target.type==="checkbox"?ev.target.checked:ev.target.value);
 });
-/* ---- Навчання на прикладі: пробна шафа й завдання смужкою внизу. Пробна шафа не зберігається ---- */
-var LEARN=[
- {t:"Зробіть шафу шириною 1200 мм: впишіть це в поле «Ширина» (воно обведене жовтим).",at:'[data-k="size.W"]',
-  now:function(){return P.size.W;},ok:function(){return P.size.W===1200;}},
- {t:"Додайте полицю: торкніться кнопки «Полиця» над кресленням, а потім місця в шафі.",at:"#palette",
-  now:function(){return R.nShelves+R.nFixed;},ok:function(n){return this.now()>n;}},
- {t:"Так само додайте штангу або шухляду: спершу кнопка, потім місце в шафі.",at:"#palette",
-  now:function(){return R.nRods+R.pulls.length+R.drawers.reduce(function(s,d){return s+d.n;},0);},ok:function(n){return this.now()>n;}},
- {t:"Поставте галочку «Показати двері» над кресленням і торкніться дверей: відкриється їхнє меню.",at:"#cDoors",event:"door"},
- {t:"Прокрутіть до «Списку деталей» і торкніться будь-якого рядка: там міняють розміри й крайку.",at:"#pParts",event:"part",stay:true}
-];
-function learnStart(){
+/* ---- Навчання: серія коротких уроків. Смужка внизу з одним завданням; воно зараховується саме, щойно
+   людина це зробила. Пробна шафа не зберігається, пробне замовлення живе лише в пам'яті ---- */
+function learnStep(name){for(var i=0;i<STEPS.length;i++)if(STEPS[i].name===name)return i;return 0;}
+function learnStepAt(name){return '[data-a="step"][data-i="'+learnStep(name)+'"]';}
+function learnSec(k){return P.carcasses[0].sections[k]||{shelves:0,rods:0,dr:0};}
+function learnPlus(k,field){return '[data-a="inc"][data-d="1"][data-s="'+k+'"][data-f="'+field+'"]';}
+/* порожня пробна шафа з дверима на петлях */
+function learnCabinet(W,H,step){
  var p=newProject("hinged","Пробна шафа");
- p.size={W:900,H:2200};
- V.fresh=false;V.open=1;V.adding=null;
+ p.size={W:W,H:H};
+ resizeProject(p,1,1);
+ p.carcasses[0].sections.forEach(function(s){s.shelves=0;s.rods=0;s.dr=0;s.z=null;s.rz=null;});
+ V.fresh=false;V.open=learnStep(step);V.adding=null;
  openProject(p);
- V.learn={i:0,done:false,base:null};
+}
+var LESSONS=[
+ {name:"Перша шафа",start:function(){
+   var p=newProject("hinged","Пробна шафа");
+   p.size={W:900,H:2200};
+   V.fresh=false;V.open=learnStep("Розміри");V.adding=null;
+   openProject(p);
+  },end:"Нижче на сторінці ще кошторис, фурнітура й листи для порізки. Підказки є під кожним «?».",tasks:[
+  {t:"Зробіть шафу шириною 1200 мм: впишіть це в поле «Ширина» (воно обведене жовтим).",at:'[data-k="size.W"]',
+   ok:function(){return P.size.W===1200;}},
+  {t:"Додайте полицю: торкніться кнопки «Полиця» над кресленням, а потім місця в шафі.",at:"#palette",
+   now:function(){return R.nShelves+R.nFixed;},ok:function(n){return this.now()>n;}},
+  {t:"Так само додайте штангу або шухляду: спершу кнопка, потім місце в шафі.",at:"#palette",
+   now:function(){return R.nRods+R.pulls.length+R.drawers.reduce(function(s,d){return s+d.n;},0);},ok:function(n){return this.now()>n;}},
+  {t:"Поставте галочку «Показати двері» над кресленням і торкніться дверей: відкриється їхнє меню.",at:"#cDoors",event:"door"},
+  {t:"Прокрутіть до «Списку деталей» і торкніться будь-якого рядка: там міняють розміри й крайку.",at:"#pParts",event:"part",stay:true}
+ ]},
+ {name:"Наповнення й двері",start:function(){learnCabinet(1800,2200,"Наповнення");},
+  end:"Шафа під ваші речі готова. У «Перевірці» є зауваження: шухлядам за розпашними дверима потрібні особливі петлі. Такі підказки читайте перед порізкою.",tasks:[
+  {t:"Поділіть шафу на 3 секції: натисніть «+» біля «Секцій» двічі.",at:'[data-k="mSec"][aria-label="більше"]',
+   ok:function(){return P.carcasses[0].sections.length===3;}},
+  {t:"У першій секції відкрийте «Готовий набір» і виберіть «Під вішаки».",at:'select[data-tpl][data-s="0"]',
+   ok:function(){return learnSec(0).rods>0;}},
+  {t:"У другій секції додайте 3 полиці кнопкою «+» біля «Полиць».",at:learnPlus(1,"shelves"),
+   ok:function(){return learnSec(1).shelves>=3;}},
+  {t:"У третій секції додайте 2 шухляди.",at:learnPlus(2,"dr"),
+   ok:function(){return learnSec(2).dr>=2;}},
+  {t:"Поставте галочку «Показати двері», торкніться будь-яких дверей і виберіть «поділити на верхні й нижні».",at:"#cDoors",
+   ok:function(){var set=P.carcasses[0].doorSet||{},k;for(k in set)if(set[k].split)return true;return false;}}
+ ]},
+ {name:"Ніша й замір",start:function(){learnCabinet(1800,2400,"Розміри");},
+  end:"Тепер шафа стане на місце. Заміряйте нішу в кількох місцях і завжди беріть менше.",tasks:[
+  {t:"Шафа стоятиме в заглибленні стіни. Поставте галочку «Шафа стоїть у ніші».",at:'[data-k="niche.on"]',
+   ok:function(){return !!P.niche.on;}},
+  {t:"Ширину ніші заміряли внизу й угорі: 1804 і 1812. Впишіть меншу в «Ширина ніші».",at:'[data-k="niche.W"]',
+   ok:function(){return P.niche.W===1804;}},
+  {t:"Висота ніші 2500 мм. Впишіть її.",at:'[data-k="niche.H"]',ok:function(){return P.niche.H===2500;}},
+  {t:"Біля підлоги лишається плінтус. Відкрийте крок «На чому стоїть» і позначте «У кімнаті є плінтус».",
+   at:['[data-k="base.notch.on"]',function(){return learnStepAt("На чому стоїть");}],ok:function(){return !!P.base.notch.on;}},
+  {t:"Відкрийте крок «Перевірка»: там видно, чи шафа пройде в нішу.",at:[function(){return learnStepAt("Перевірка");}],
+   ok:function(){return V.open===learnStep("Перевірка");}}
+ ]},
+ {name:"До порізки",start:function(){
+   var p=newProject("hinged","Пробна шафа");
+   p.size={W:1200,H:2200};p.carcasses.forEach(function(c){c.back=false;});
+   V.fresh=false;V.open=learnStep("Матеріал");V.adding=null;
+   openProject(p);
+  },end:"Далі можна друкувати список деталей і листи та віддавати в порізку.",tasks:[
+  {t:"Плита на складі 16 мм. У кроці «Матеріал» натисніть 16.",at:'[data-k="material.t"][data-v="16"]',
+   ok:function(){return P.material.t===16;}},
+  {t:"Додайте задню стінку: галочка «Задня стінка з ХДФ».",at:'[data-k="back"]',
+   ok:function(){return P.carcasses.every(function(c){return c.back;});}},
+  {t:"Відкрийте «Присадки»: там видно, де свердлити кожну деталь.",at:"#pDrill",ok:function(){return !!V.drill;}},
+  {t:"У «Кошторисі» впишіть будь-яку ціну, наприклад за метр крайки.",at:"#pCost",event:"price"},
+  {t:"Коли деталь порізана, її позначають. Поставте галочку біля будь-якої деталі в «Списку деталей».",at:"#pParts",
+   ok:function(){var k;for(k in P.done)if(P.done[k])return true;return false;}}
+ ]},
+ {name:"Замовлення на квартиру",order:true,start:function(){
+   var oid=store.addOrder("Квартира (навчання)"),p=exampleProject("hinged");
+   p.order=oid;store.save(p);V.learn.order=oid;
+   V.fresh=false;goHome();
+  },end:"Так збираються меблі на всю квартиру: спільні деталі, фурнітура, кошторис і листи.",tasks:[
+  {t:"У замовленні «Квартира (навчання)» вже є шафа. Натисніть «＋ Додати виріб», виберіть «Комод» і натисніть «Створити» або «Пропустити».",at:'[data-a="add"]',
+   ok:function(){return store.orderProducts(V.learn.order).length>=2;}},
+  {t:"Поверніться до замовлень: кнопка «Мої замовлення» вгорі.",at:'#screenProject [data-a="home"]',
+   ok:function(){return !P&&!ORD;}},
+  {t:"Натисніть «Разом по замовленню»: там усе для порізки й ціна за квартиру.",at:'[data-a="order"]',
+   ok:function(){return !!ORD;}}
+ ]}
+];
+var LESSON_KEY="shafa-lessons";
+function lessonsDone(){var s="";try{s=foldStore.getItem(LESSON_KEY)||"";}catch(e){}return s?s.split(",").map(Number):[];}
+function lessonDone(n){
+ var d=lessonsDone();if(d.indexOf(n)<0)d.push(n);
+ try{foldStore.setItem(LESSON_KEY,d.sort().join(","));}catch(e){}
+}
+/* список уроків: одна кнопка «Навчання» замість п'яти на екрані */
+function learnMenu(){
+ learnStop();
+ var d=lessonsDone(),h='<p><b>Навчання: пройдено '+d.length+' з '+LESSONS.length+'.</b> Кожен урок близько 3 хвилин, ваші замовлення не чіпаються.</p><div class="row">';
+ LESSONS.forEach(function(l,i){h+='<button type="button" data-a="lesson" data-id="'+(i+1)+'">'+(d.indexOf(i+1)>=0?"✓ ":"")+(i+1)+'. '+l.name+'</button>';});
+ var box=$("learn");box.innerHTML=h+'<button type="button" data-a="learnClose">Закрити</button></div>';box.hidden=false;
+}
+function learnStart(n){
+ n=n||1;
+ var l=LESSONS[n-1];if(!l)return;
+ learnStop();
+ var real=null;
+ if(l.order){
+  /* пробне замовлення: окрема пам'ять, яка зникає разом з уроком; справжні замовлення не видно й не чіпаємо */
+  var mem={},tmp;
+  goHome();real=store;
+  tmp=makeStore({getItem:function(k){return mem[k]===undefined?null:mem[k];},setItem:function(k,v){mem[k]=String(v);}});
+  store=tmp;
+  V.learn={order:null,real:real,n:n,i:-1};
+  l.start();
+ }else{
+  l.start();
+  V.learn={n:n};
+ }
+ V.learn.i=0;V.learn.done=false;V.learn.base=null;V.learn.skipped=false;
  learnShow();
 }
-function learnStop(){V.learn=null;learnShow();}
+/* урок закінчено чи кинуто; після пробного замовлення повертаємо справжні */
+function learnStop(){
+ var s=V.learn;V.learn=null;
+ if(s&&s.real)store=s.real;
+ learnShow();
+}
+function learnExit(){var trial=V.learn&&V.learn.order;learnStop();if(trial||P||ORD)leave();else renderProjects();}
 /* наступне завдання; good: попереднє виконане, а не пропущене */
 function learnNext(good){
- if(!V.learn)return;
- V.learn.i++;V.learn.done=good;
+ var s=V.learn;if(!s||s.i<0)return;
+ s.i++;s.done=good;if(!good)s.skipped=true;
  var a=document.activeElement;if(a&&a.blur)a.blur();
+ if(s.i===LESSONS[s.n-1].tasks.length&&!s.skipped)lessonDone(s.n);
  learnShow();
 }
-/* після кожного перерахунку: чи не виконане поточне завдання */
+function learnTask(){var s=V.learn;return s&&s.i>=0?LESSONS[s.n-1].tasks[s.i]:null;}
+/* після кожної дії: чи не виконане поточне завдання */
 function learnCheck(){
- if(!V.learn||!P)return;
- var q=LEARN[V.learn.i];if(!q)return;
+ var q=learnTask();if(!q)return;
+ if(!P&&!V.learn.order)return;
  if(q.ok&&q.ok(V.learn.base))learnNext(true);
  else learnMark(false);
 }
-function learnDid(name){if(V.learn&&LEARN[V.learn.i]&&LEARN[V.learn.i].event===name)learnNext(true);}
-/* stay: не прокручуємо самі, бо на екрані щойно відкрите меню дверей */
-/* жовта рамка на тому, про що завдання */
+function learnDid(name){var q=learnTask();if(q&&q.event===name)learnNext(true);}
+/* жовта рамка на тому, про що завдання; at може бути списком: береться перше, що є на екрані */
 function learnMark(scroll){
  if(!document.querySelector)return;
  var old=document.querySelectorAll(".learnmark"),i;
  for(i=0;i<old.length;i++)old[i].classList.remove("learnmark");
- var q=V.learn&&LEARN[V.learn.i];if(!q)return;
- var e=document.querySelector(q.at);if(!e)return;
- if(q.at==="#cDoors")e=e.parentNode;
+ var q=learnTask();if(!q)return;
+ var list=[].concat(q.at),e=null,sel;
+ for(i=0;i<list.length&&!e;i++){sel=typeof list[i]==="function"?list[i]():list[i];e=document.querySelector(sel);}
+ if(!e)return;
+ if(e.type==="checkbox"||sel==="#cDoors")e=e.parentNode;
  e.classList.add("learnmark");
- if(scroll&&e.scrollIntoView)e.scrollIntoView({block:q.at.charAt(0)==="#"?"start":"center"});
+ /* stay: не прокручуємо самі, бо на екрані щойно відкрите меню */
+ if(scroll&&e.scrollIntoView)e.scrollIntoView({block:sel.charAt(0)==="#"&&sel.indexOf(" ")<0?"start":"center"});
 }
 function learnShow(){
  var box=$("learn"),s=V.learn;
  box.hidden=!s;
  if(document.body&&document.body.classList)document.body.classList[s?"add":"remove"]("learning");
  if(!s){learnMark(false);return;}
- var q=LEARN[s.i],head=s.done?"✓ Вийшло! ":"";
+ if(s.i<0){box.hidden=true;return;}
+ var l=LESSONS[s.n-1],q=l.tasks[s.i],head=s.done?"✓ Вийшло! ":"";
  if(q){
   s.base=q.now?q.now():null;
-  box.innerHTML='<p><b>'+head+'Завдання '+(s.i+1)+' з '+LEARN.length+'.</b> '+q.t+'</p>'+
-   '<div class="row"><button type="button" data-a="learnSkip">Пропустити</button><button type="button" data-a="home">Вийти</button></div>';
+  box.innerHTML='<p><b>'+head+'Завдання '+(s.i+1)+' з '+l.tasks.length+' (урок '+s.n+').</b> '+q.t+'</p>'+
+   '<div class="row"><button type="button" data-a="learnSkip">Пропустити</button><button type="button" data-a="learnExit">Вийти</button></div>';
  }else{
-  box.innerHTML='<p><b>'+head+'Навчання пройдене.</b> Нижче на сторінці ще кошторис, фурнітура й листи для порізки. Підказки є під кожним «?».</p>'+
-   '<div class="row"><button type="button" class="primary" data-a="home">До моїх замовлень</button></div>';
+  var next=LESSONS[s.n];
+  box.innerHTML='<p><b>'+head+'Урок '+s.n+' пройдено.</b> '+l.end+'</p><div class="row">'+
+   (next?'<button type="button" class="primary" data-a="lesson" data-id="'+(s.n+1)+'">Наступний урок: '+next.name+'</button><button type="button" data-a="learnExit">Пізніше</button>'
+    :'<button type="button" class="primary" data-a="learnExit">До моїх замовлень</button>')+'</div>';
  }
  learnMark(!(q&&q.stay));
 }
@@ -4634,7 +4750,7 @@ function persist(key){
   V.lastKey=key||null;
  }
  V.last=s;undoButton();
- if(V.learn)return;
+ if(V.learn&&!V.learn.order)return;
  if(!store.save(P))banner("Пам'ять браузера недоступна: проєкт не зберігається. Збережіть його у файл кнопкою «У файл».");
 }
 function undoButton(){$("bUndo").disabled=!V.undo.length;}
@@ -4663,9 +4779,9 @@ function update(bodyToo){
  renderFront();renderIso();renderSide();renderParts();renderDrill();renderSheets();applyView();
  learnCheck();
 }
-function goHome(){learnStop();V.ask=null;V.naming=null;banner("");P=null;R=null;ORD=null;V.adding=null;layFor=null;closeMenu();V.expanded=null;V.confirmDel=null;showScreen("projects");renderProjects();}
+function goHome(){if(!(V.learn&&V.learn.order))learnStop();V.ask=null;V.naming=null;banner("");P=null;R=null;ORD=null;V.adding=null;layFor=null;closeMenu();V.expanded=null;V.confirmDel=null;showScreen("projects");renderProjects();learnCheck();}
 function openProject(p){
- learnStop();
+ if(!(V.learn&&V.learn.order))learnStop();
  P=p;layFor=null;V.drill=false;V.sideSec=0;V.part=null;V.showDoors=false;$("cDoors").checked=false;cur={g:null,s:0};resetView();
  showScreen("project");navEnter();
  V.undo=[];V.last=snapshot();V.lastKey=null;V.addAt=null;undoButton();
@@ -4692,7 +4808,7 @@ function addProduct(order,type,ready){
  var names=store.orderProducts(order).map(function(x){return x.name;}),base=p.name,n=2;
  while(names.indexOf(p.name)>=0)p.name=base+" "+n++;
  V.fresh=false;V.open=0;V.adding=null;
- openProject(p);persist();
+ openProject(p);persist();learnCheck();
  return p;
 }
 
@@ -4798,12 +4914,13 @@ function setPinned(c,k,field,want){
 }
 function commit(bodyToo,key){persist(key);update(bodyToo);}
 /* ціна за одиницю спільна для всіх проєктів; "@work" і "@other" належать цьому проєкту */
+function markDone(key,on){P.done[key]=on;persist();renderParts();learnCheck();}
 function changePrice(key,raw){
  var v=Number(String(raw).replace(",","."));
  if(!(v>0)||!isFinite(v))v=0;
  if(key.charAt(0)==="@"){P.cost[key.slice(1)]=v;V.fresh=false;persist();}
  else if(!store.setPrice(key,v))banner("Не вдалося зберегти ціну: пам'ять браузера недоступна.");
- costSums();
+ costSums();if(v>0)learnDid("price");
 }
 function addOwnPart(){
  var ex=addExtra(P,{name:"Своя деталь",L:500,W:300,qty:1,mat:"body",edges:{}});if(!ex)return;
@@ -4850,7 +4967,7 @@ document.addEventListener("input",function(ev){
  var e=ev.target;
  if(e.id==="newName"){nameOrder(e.getAttribute("data-rename-order"),e.value);return;}
  if(!P)return;
- if(e.getAttribute("data-done")!==null){P.done[e.getAttribute("data-done")]=e.checked;persist();renderParts();return;}
+ if(e.getAttribute("data-done")!==null){markDone(e.getAttribute("data-done"),e.checked);return;}
  var sf=e.getAttribute("data-f");
  if(sf!==null){if(e.value==="")return;setSection(+e.getAttribute("data-c"),+e.getAttribute("data-s"),sf,e.value);commit(false,"f"+sf+e.getAttribute("data-c")+e.getAttribute("data-s"));return;}
  var k=e.getAttribute("data-k");if(k===null)return;
@@ -4945,9 +5062,12 @@ document.addEventListener("click",function(ev){
   else if(name==="oCsv")download(ORD.name+".csv",orderCsv(),"text/csv;charset=utf-8");
   else if(name==="home")leave();
   else if(name==="seeNews")seeNews();
-  else if(name==="learn")learnStart();
+  else if(name==="learn")learnMenu();
+  else if(name==="lesson")learnStart(+id);
+  else if(name==="learnExit")learnExit();
+  else if(name==="learnClose")learnStop();
   else if(name==="learnSkip")learnNext(false);
-  else if(name==="import")$("fileInput").click();
+  else if(name==="import"){if(V.learn){banner("Під час навчання файл не відкривається: спершу натисніть «Вийти».");return;}$("fileInput").click();}
   else if(name==="open"){if(e.closest(".more"))return;var p=store.get(id);if(p){V.fresh=false;V.open=-1;openProject(p);}}
   else if(name==="more"){V.expanded=V.expanded===id?null:id;V.confirmDel=null;renderProjects();}
   else if(name==="copy"){store.copy(id);V.expanded=null;renderProjects();}
