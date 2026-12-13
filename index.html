@@ -223,14 +223,14 @@ summary{cursor:pointer;font:700 16px var(--fd);padding:6px 0}
 .knob{fill:var(--ink);pointer-events:none}
 /* панель «Помилка?»: язичок збоку */
 #bReport{position:fixed;right:0;top:62%;z-index:30;writing-mode:vertical-rl;min-height:0;width:30px;padding:12px 4px;border:1px solid var(--ink);border-right:0;border-radius:6px 0 0 6px;background:var(--tape);color:var(--ink);font:700 14px var(--fd)}
-#report{position:fixed;right:8px;bottom:8px;z-index:31;width:min(340px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;box-sizing:border-box;padding:14px;background:var(--sheet);border:1px solid var(--ink);border-radius:6px;box-shadow:0 8px 28px rgba(0,0,0,.25)}
+#report{position:fixed;right:8px;bottom:8px;z-index:55;width:min(340px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;box-sizing:border-box;padding:14px;background:var(--sheet);border:1px solid var(--ink);border-radius:6px;box-shadow:0 8px 28px rgba(0,0,0,.25)}
 #report[hidden],#bReport[hidden]{display:none}
 #report textarea{width:100%;box-sizing:border-box}
 .rephead{justify-content:space-between;align-items:center}
 #report .row+.row,#report p+.row{margin-top:8px}
 #repSpot:empty{display:none}
-#repHint{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:32;display:flex;gap:10px;align-items:center;width:max-content;max-width:calc(100vw - 16px);box-sizing:border-box;padding:10px 12px;background:var(--tape);color:var(--ink);border:1px solid var(--ink);border-radius:6px;font-weight:700}
-#repDot{position:fixed;z-index:32;width:36px;height:36px;margin:-18px 0 0 -18px;border:4px solid #a3351c;border-radius:50%;box-sizing:border-box;pointer-events:none}
+#repHint{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:56;display:flex;gap:10px;align-items:center;width:max-content;max-width:calc(100vw - 16px);box-sizing:border-box;padding:10px 12px;background:var(--tape);color:var(--ink);border:1px solid var(--ink);border-radius:6px;font-weight:700}
+#repDot{position:fixed;z-index:56;width:36px;height:36px;margin:-18px 0 0 -18px;border:4px solid #a3351c;border-radius:50%;box-sizing:border-box;pointer-events:none}
 #repHint[hidden],#repDot[hidden]{display:none}
 #report textarea{width:100%;box-sizing:border-box;margin:8px 0;padding:8px;font:16px var(--fb);border:1px solid var(--line);border-radius:3px;resize:vertical}
 /* на телефоні в ціну треба влучати пальцем */
@@ -463,7 +463,7 @@ body.learning{padding-bottom:180px}
 <p class="small" id="repSpot"></p>
 <div class="row"><button type="button" class="primary" data-a="repSend">Надіслати</button><button type="button" data-a="repClose">Закрити</button></div>
 <p class="small" id="repMsg" role="status"></p>
-<p class="small">Разом із текстом піде те, що відкрито, і ваші останні дії. Назва проєкту й ціни не надсилаються.</p>
+<p class="small">Разом із текстом піде те, що відкрито, ваші останні дії та відомості про пристрій (браузер, система, розмір вікна). Назва проєкту й ціни не надсилаються.</p>
 </div>
 <div id="repHint" class="noprint" role="status" hidden><span>Торкніться місця, де проблема</span><button type="button" data-a="repBack">Назад</button></div>
 <div id="repDot" class="noprint" hidden></div>
@@ -4859,9 +4859,15 @@ function reportData(){
 }
 function reportKeep(){try{reportStore.setItem(REPORT.key,JSON.stringify(reportQueue));}catch(e){}}
 function reportWaiting(){return reportQueue.length;}
+/* після «Надіслати» вікно закривається саме; дотик чи набір у ньому це скасовує */
+var repSent=false,repTimer=null;
+function reportStay(){repSent=false;if(repTimer!==null){window.clearTimeout(repTimer);repTimer=null;}}
 function reportSay(){
  var m=$("repMsg");
  if(m)m.textContent=reportQueue.length?"Чекає на інтернет: "+reportQueue.length+". Надішлеться саме.":"Надіслано, дякую!";
+ if(!repSent||!window.setTimeout)return;
+ if(repTimer!==null)window.clearTimeout(repTimer);
+ repTimer=window.setTimeout(function(){reportOpen(false);},reportQueue.length?4000:2000);
 }
 /* по одному: звіт прибираємо з черги лише після того, як він пішов */
 function reportFlush(){
@@ -4869,7 +4875,7 @@ function reportFlush(){
  var x=reportQueue[0];reportBusy=true;
  window.fetch(REPORT.url,{method:"POST",mode:"no-cors",headers:{"Content-Type":"application/x-www-form-urlencoded"},
   body:REPORT.text+"="+encodeURIComponent(x.text)+"&"+REPORT.data+"="+encodeURIComponent(x.data)})
- .then(function(){reportBusy=false;reportQueue.shift();reportKeep();reportSay();reportFlush();},function(){reportBusy=false;reportSay();});
+ .then(function(){reportBusy=false;reportQueue.shift();reportKeep();if(!reportQueue.length)reportSay();reportFlush();},function(){reportBusy=false;reportSay();});
 }
 function repClean(s){return String(s||"").replace(/^\s+|\s+$/g,"").slice(0,4000);}
 /* великий виріб їде кількома відповідями форми: склеєні по порядку, вони знову цілі */
@@ -4880,6 +4886,7 @@ function reportSend(text,want){
  var data=reportData(),n=Math.ceil(data.length/REPORT_PART),stamp=new Date().toISOString(),i;
  for(i=0;i<n;i++)reportQueue.push({text:i?"(продовження звіту "+stamp+", частина "+(i+1)+" з "+n+")":text,data:data.slice(i*REPORT_PART,(i+1)*REPORT_PART)});
  reportSpot("");
+ reportStay();repSent=true;
  reportKeep();reportFlush();
  return true;
 }
@@ -4900,6 +4907,7 @@ function repHold(ev){
  if(ev.type==="click")reportPick(ev.target,ev.clientX,ev.clientY);
 }
 function reportOpen(on){
+ reportStay();
  if(repPointing)reportPointStop();
  $("report").hidden=!on;$("repMsg").textContent="";
  if(!on)reportSpot("");
@@ -4910,6 +4918,7 @@ function reportInit(ls){
  $("bReport").hidden=!REPORT.url;
  try{reportQueue=JSON.parse(ls.getItem(REPORT.key)||"[]")||[];}catch(e){reportQueue=[];}
  window.addEventListener("online",reportFlush);
+ ["pointerdown","input"].forEach(function(t){window.addEventListener(t,function(ev){if(repIn(ev.target,["report"]))reportStay();},true);});
  ["pointerdown","pointerup","mousedown","click","contextmenu","touchstart","touchend"].forEach(function(t){window.addEventListener(t,repHold,true);});
  /* позначка стоїть на місці екрана: після прокрутки вона вже показувала б не туди */
  window.addEventListener("scroll",function(){$("repDot").hidden=true;},true);
@@ -4954,7 +4963,7 @@ var HELP={
  ask:["Новий виріб",["Тут лише головне: розміри, секції, наповнення й двері. Усе вже заповнене.","Галочка «Шафа стоїть у ніші»: тоді вписуєте розміри ніші. «Порожня: поділю сам на кресленні» дає шафу без начинки для вільного поділу.","Торкніться секції на кресленні, щоб налаштувати саме її.","Галочка «Задня стінка з ХДФ» вмикає задню стінку одразу. Двері в шафи з дверима та купе є самі; на щойно створеному виробі вони показані, а коли додаєте полицю чи штангу, ховаються.","«Створити» відкриває виріб із цими налаштуваннями, «Пропустити» — готовий приклад. Далі все редагується."]],
  types:["Які бувають вироби",["Шафа-купе: розсувні двері. Шафа з дверима: двері на петлях.","Відкрита шафа: штанги й полиці без дверей. Стелаж: самі полиці. У обох двері можна ввімкнути пізніше в кроці «Двері».","Комод: низький, із шухлядами й накладними фасадами.","Тумба: низька, з двома дверцятами, на ніжках. Антресоль: окрема шафка під стелею.","«Або готовий»: пенал, шафа для книг, тумба під ТВ (посередині відкрита ніша), приліжкова тумба з двома шухлядами, взуттєва тумба, дитяча шафа; навісні: тумба із шухлядою, полиця на комірки, шафка у ванну. Це ті самі вироби з уже підібраними розмірами й наповненням.","Одразу з’явиться готовий приклад, переробляйте під себе. Тип потім не міняється: потрібен інший, додайте новий виріб."]],
  together:["Разом по замовленню",["Деталі всіх виробів. Номер «2.5» означає: виріб 2, деталь 5.","Плити однакової товщини й розміру листа розкладаються на спільні листи, тож відходів менше.","Листи стоять поруч: натисніть на лист, щоб збільшити, ще раз, щоб зменшити. Друкуються великими.","Ціни спільні з виробами; роботу й доставку вписують у кожному виробі.","Листи тут складаються заново: перекладання деталей вручну в окремих виробах не враховується."]],
- report:["Звіт про помилку",["Напишіть, що не так, і, якщо можете, як мало бути.","«Показати, де»: торкніться деталі чи кнопки, на якій проблема. Натиск нічого не змінить, лише позначить місце.","Разом зі звітом ідуть відкритий виріб і ваші останні 20 дій. Назва проєкту й ціни не надсилаються.","Диктувати можна мікрофоном на клавіатурі телефона чи планшета."]],
+ report:["Звіт про помилку",["Напишіть, що не так, і, якщо можете, як мало бути.","«Показати, де»: торкніться деталі чи кнопки, на якій проблема. Натиск нічого не змінить, лише позначить місце.","Разом зі звітом ідуть відкритий виріб, ваші останні 20 дій і відомості про пристрій: браузер, система (з них видно, телефон це чи комп'ютер) та розмір вікна. Назва проєкту й ціни не надсилаються.","Після «Надіслати» вікно закривається саме.","Диктувати можна мікрофоном на клавіатурі телефона чи планшета."]],
  save:["Збереження",["Замовлення зберігаються самі в цьому браузері.","«↶ Скасувати» повертає попередній крок, «⋯» → «Копія» робить другий варіант.","«⋯» → «У файл» і «Відкрити з файлу» переносять виріб на інший пристрій.","Усе замовлення: «⋯» біля його назви, «Зберегти у файл»."]]
 };
 HELP.news=["Що нового",[]];
@@ -5100,6 +5109,10 @@ document.addEventListener("keydown",function(ev){
 });
 /* ---- Версія й «Що нового». Після кожного оновлення: новий номер і запис ПЕРШИМ у списку ---- */
 var CHANGES=[
+ ["2.23","13.12.2026",[
+  "Вікно «Помилка?» після «Надіслати» тепер закривається саме.",
+  "Панель уроку й меню деталі більше не ховають кнопку «Надіслати».",
+  "Разом зі звітом надсилаються відомості про пристрій: браузер, система й розмір вікна. Тепер про це написано біля звіту."],2],
  ["2.22","13.12.2026",[
   "Креслення спереду тепер одразу вміщається в екран цілим: не треба гортати, щоб побачити низ, і на планшеті нічого не обрізається.",
   "Зум: кнопки «+» і «−», два пальці на телефоні й планшеті, Ctrl і колесо миші на комп'ютері. «Вся шафа» повертає все назад."],2],
