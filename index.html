@@ -1147,8 +1147,10 @@ function makeStore(ls){
   get:get,
   save:save,
   prices:function(){var o={},k;for(k in prices)o[k]=prices[k];return o;},
-  setPrice:function(key,v){
+  /* temp: пробна ціна уроку живе лише на екрані й у пам'ять не пишеться */
+  setPrice:function(key,v,temp){
    if(v>0&&isFinite(v))prices[key]=Number(v);else delete prices[key];
+   if(temp)return true;
    try{ls.setItem(PRICE_KEY,JSON.stringify(prices));return true;}catch(e){return false;}
   },
   profiles:function(){return profiles.slice();},
@@ -4250,7 +4252,8 @@ document.addEventListener("keydown",function(ev){
 var CHANGES=[
  ["2.13","13.12.2026",[
   "Навчання: п'ять коротких уроків по кнопці «Навчання»: перша шафа, наповнення й двері, ніша, підготовка до порізки, замовлення на квартиру.",
-  "Пробні шафи й пробне замовлення не зберігаються, ваші замовлення не чіпаються. Пройдені уроки позначені галочкою."],2],
+  "Пробні шафи й пробне замовлення не зберігаються, ваші замовлення не чіпаються. Пройдені уроки позначені галочкою.",
+  "Виправлено: пробна ціна з уроку «До порізки» більше не замінює вашу."],2],
  ["2.12","13.12.2026",[
   "Зрозуміліші написи: крок «На чому стоїть» замість «Низ», «місце» замість «відділення», «Показати двері», «впишіть ціни» замість «0 грн».",
   "На кресленні не повторюються однакові розміри.",
@@ -4927,7 +4930,7 @@ function changePrice(key,raw){
  var v=Number(String(raw).replace(",","."));
  if(!(v>0)||!isFinite(v))v=0;
  if(key.charAt(0)==="@"){P.cost[key.slice(1)]=v;V.fresh=false;persist();}
- else if(learnPrice(key),!store.setPrice(key,v))banner("Не вдалося зберегти ціну: пам'ять браузера недоступна.");
+ else if(learnPrice(key),!store.setPrice(key,v,!!V.learn))banner("Не вдалося зберегти ціну: пам'ять браузера недоступна.");
  costSums();if(v>0)learnDid("price");
 }
 function addOwnPart(){
