@@ -4674,10 +4674,18 @@ function learnStart(n){
  V.learn.i=0;V.learn.done=false;V.learn.base=null;V.learn.skipped=false;
  learnShow();
 }
+/* перед записом ціни в уроці запам'ятовуємо свою */
+function learnPrice(key){
+ var s=V.learn;if(!s)return;
+ if(!s.prices)s.prices={};
+ if(!(key in s.prices))s.prices[key]=store.prices()[key]||0;
+}
 /* урок закінчено чи кинуто; після пробного замовлення повертаємо справжні */
 function learnStop(){
  var s=V.learn;V.learn=null;
  if(s&&s.real)store=s.real;
+ /* ціни, вписані в уроці, пробні: повертаємо свої */
+ if(s&&s.prices)Object.keys(s.prices).forEach(function(k){store.setPrice(k,s.prices[k]);});
  learnShow();
 }
 function learnExit(){var trial=V.learn&&V.learn.order;learnStop();if(trial||P||ORD)leave();else renderProjects();}
@@ -4919,7 +4927,7 @@ function changePrice(key,raw){
  var v=Number(String(raw).replace(",","."));
  if(!(v>0)||!isFinite(v))v=0;
  if(key.charAt(0)==="@"){P.cost[key.slice(1)]=v;V.fresh=false;persist();}
- else if(!store.setPrice(key,v))banner("Не вдалося зберегти ціну: пам'ять браузера недоступна.");
+ else if(learnPrice(key),!store.setPrice(key,v))banner("Не вдалося зберегти ціну: пам'ять браузера недоступна.");
  costSums();if(v>0)learnDid("price");
 }
 function addOwnPart(){
