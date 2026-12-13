@@ -463,7 +463,7 @@ function newId(){return "p"+Date.now().toString(36)+Math.floor(Math.random()*1e6
 /* межі полів: [найменше, найбільше]. Мінус чи зайва дев'ятка не мають ламати деталі й вішати програму */
 var LIMITS={"size.W":[100,20000],"size.H":[100,6000],"niche.W":[100,20000],"niche.H":[100,6000],"niche.D":[100,3000],depth:[100,3000],
  "material.t":[3,50],"material.backT":[2,50],"material.edge":[0,5],"material.sheetL":[500,10000],"material.sheetW":[500,5000],"material.kerf":[0,20],"material.trim":[0,100],"material.reserve":[0,100],
- "gaps.side":[0,200],"gaps.mid":[0,200],"gaps.top":[0,200],"base.h":[0,500],"base.notch.h":[0,500],"base.notch.d":[0,200],
+ "gaps.side":[0,200],"gaps.mid":[0,200],"gaps.top":[0,200],"base.h":[0,500],"base.notch.h":[0,500],"base.notch.d":[0,200],"base.up":[0,3000],
  "doors.cutW":[0,300],"doors.cutH":[0,300],"doors.insertT":[3,50],"doors.overlap":[0,100],"doors.deduct":[0,300],"doors.depth":[0,400],"doors.bottom":[0,1000],
  "hinged.count":[1,6],"hinged.gap":[0,20],"hinged.h":[100,6000],"hinged.bottom":[0,2000],"drawer.gap":[0,50],"drawer.len":[100,1000],"drawer.frontLess":[0,50],
  rodH:[200,3000],shelfClear:[0,20],"top.h":[200,900]};
@@ -488,7 +488,7 @@ function newProject(type,name){
   niche:{on:false,W:3150,H:2400,D:600},size:{W:sh||komod?800:1500,H:sh?2000:komod?850:2400},gaps:{side:10,mid:2,top:10},
   carcasses:[],
   material:{t:18,edge:2,sheetL:2800,sheetW:2070,kerf:4,trim:10,reserve:5,grain:false,backT:3},
-  base:{kind:"floor",h:100,notch:{on:false,h:70,d:15}},
+  base:{kind:"floor",h:100,up:1000,notch:{on:false,h:70,d:15}},
   doors:{mode:"inside",frame:"frame",count:2,tracks:2,cutW:0,cutH:0,insertT:16,overlap:25,deduct:null,depth:null,bottom:25},
   depth:null,rodH:1800,shelfClear:2,snap:true,layout:null,done:{},over:{},extra:[],cost:{work:0,other:0},
   drawer:{gap:13,len:null,frontLess:4,kind:"ball"},
@@ -500,6 +500,12 @@ function newProject(type,name){
  if(komod)p.carcasses[0].sections[0].dr=3;
  return p;
 }
+/* висить на стіні: купе їздить по підлозі, тому його не вішають */
+function isHung(p){return p.base.kind==="wall"&&p.type!=="kupe";}
+/* скільки від підлоги до низу виробу на кресленні; у ніші креслимо від її підлоги */
+function floorGap(p){return isHung(p)&&!p.niche.on?Math.max(0,p.base.up):0;}
+/* на якій висоті над підлогою нуль виробу: ніжки, а в навісного вся відстань до низу */
+function floorLift(p,r){return r.legs+floorGap(p);}
 /* порожнє поле (null) означає «порахувати самому» */
 function depthOf(p){
  if(p.depth!==null)return p.depth;
@@ -558,7 +564,7 @@ function cleanProject(o){
    take(p.base.notch,o.base&&o.base.notch);take(p.doors,o.doors);
  if(o.hinged&&HINGE_KINDS.indexOf(o.hinged.kind)>=0)p.hinged.kind=o.hinged.kind;
  if(o.drawer&&SLIDE_KINDS.indexOf(o.drawer.kind)>=0)p.drawer.kind=o.drawer.kind;
- if(o.base&&["floor","plinth","legs"].indexOf(o.base.kind)>=0)p.base.kind=o.base.kind;
+ if(o.base&&["floor","plinth","legs","wall"].indexOf(o.base.kind)>=0)p.base.kind=o.base.kind;
  if(o.doors&&["inside","front","wide"].indexOf(o.doors.mode)>=0)p.doors.mode=o.doors.mode;
  p.doors.count=Math.max(1,Math.min(12,Math.round(p.doors.count)));
  p.doors.tracks=Math.max(1,Math.min(4,Math.round(p.doors.tracks)));
@@ -690,7 +696,7 @@ function calcStart(p){
  var Wc=niche?(p.niche.W-2*side-(n-1)*p.gaps.mid)/n:p.size.W/n;
  var Htot=niche?p.niche.H-p.gaps.top:p.size.H;
  var Hc=Htot-legs-ah,D=depthOf(p);
- var nd=p.base.notch.on?Math.max(0,p.base.notch.d):0,nh=p.base.notch.on&&nd>0?Math.max(0,p.base.notch.h-legs):0;
+ var nd=p.base.notch.on&&!isHung(p)?Math.max(0,p.base.notch.d):0,nh=nd>0?Math.max(0,p.base.notch.h-legs):0;
  var R={carcasses:[],parts:[],drawers:[],pulls:[],tops:[],side:side,warn:[],edgeM:0,nShelves:0,nFixed:0,nRods:0,height:Hc,legs:legs,base:off,notch:{h:nh,d:nd}};
  var w=R.warn,seen={},order=[];
  function warn(s){if(w.indexOf(s)<0)w.push(s);}
@@ -770,7 +776,7 @@ function calcSection(K,cc,c,k,G){
  if(rods>1&&Math.min(2000,maxRod)-1000<minRod){rods=1;warn("Двом штангам бракує висоти ("+at+"): залишена одна.");}
  if(rods&&maxRod<minRod){rods=0;warn("Штанзі бракує висоти ("+at+").");}
  var rodZ=rodHeights(rods,Math.min(p.rodH-legs,maxRod),Hc,t,room);
- if(rods===1&&maxRod<p.rodH-legs&&!(src.rz&&src.rz.length===1))warn("Штангу опущено до "+maxRod+" мм від низу корпусу: вище вона не вміщається.");
+ if(rods===1&&!isHung(p)&&maxRod<p.rodH-legs&&!(src.rz&&src.rz.length===1))warn("Штангу опущено до "+maxRod+" мм від низу корпусу: вище вона не вміщається.");
  /* штанги, які перетягнули вручну, стоять там, де їх поставили */
  if(src.rz&&src.rz.length===rodZ.length)rodZ=src.rz.map(function(v){return Math.round(Math.max(floor+t+150,Math.min(Hc-t-100,v)));}).sort(function(a,b){return a-b;});
  var sec={shelves:shelves,rods:rodZ.length,rodZ:rodZ,z:shelfHeights({shelves:shelves,rodTop:rodZ.length?rodZ[rodZ.length-1]:null,z:src.z},{
@@ -949,7 +955,7 @@ function calcFinish(K){
  /* поради не рахуються як зауваження: видно в «Перевірці» */
  var tips=komodTips(p,R);
  if(tips)warn(TIPS_WARN);
- R.tips=(!tips&&komodAnchor(p,R)?[ANCHOR_TIP]:[]).concat(fitTips(p,R));
+ R.tips=(!tips&&komodAnchor(p,R)?[ANCHOR_TIP]:[]).concat(wallTips(p,R),fitTips(p,R));
 }
 /* ---- Прогин полиць, стійкість комода, вага. Норми: посібник З. Дячуна, ч. 2 (НОРМИ.md) ---- */
 /* навантаження, кг на м² полиці (табл. 6.14) */
@@ -999,7 +1005,7 @@ var ANCHOR_H=600;
 /* 75 Н на краю висунутої шухляди (EN 14749), кг */
 var TIP_KG=75/9.81;
 function komodAnchor(p,r){
- return p.type==="komod"&&p.size.H>=ANCHOR_H&&r.carcasses.some(function(c){return c.sections.some(function(s){return s.dl&&s.dl.length>0;});});
+ return p.type==="komod"&&!isHung(p)&&p.size.H>=ANCHOR_H&&r.carcasses.some(function(c){return c.sections.some(function(s){return s.dl&&s.dl.length>0;});});
 }
 /* чи перекинеться сам: шухляди порожні, одна висунута повністю, опора біля переду корпусу */
 function komodTips(p,r){
@@ -1015,6 +1021,13 @@ function komodTips(p,r){
    });
   });
  });
+}
+/* навісному виробу: що перевірити перед монтажем. Скільки тримають навіси, залежить від виробника */
+function wallTips(p,r){
+ if(!isHung(p))return [];
+ var out=["Навісний виріб: самі плити ≈ "+Math.round(productWeight(p,r).total)+" кг, плюс речі. Навіси мають тримати більше (дивіться паспорт), а дюбелі підберіть під свою стіну: цегла, бетон чи гіпсокартон."];
+ if(p.carcasses.some(function(c){return c.back;}))out.push("Під гак навіса в задній стінці може знадобитися виріз: звірте з паспортом навіса.");
+ return out;
 }
 var TIPS_WARN="Комод вузький і легкий: перекинеться від 8 кг на висунутій шухляді. Обов’язково прикрутіть його до стіни або зробіть ширшим чи глибшим.";
 var ANCHOR_TIP="Прикрутіть комод до стіни: так радять для кожного комода, щоб дитина його не перекинула. Кутики додано у фурнітуру.";
@@ -1349,6 +1362,7 @@ function hardware(p,r){
  add("backScrew","Шуруп для задньої стінки",screws,"по краю, крок до 200 мм; у перегородки й полиці окремо");
  add("rodHolder","Тримач штанги",r.nRods*2,"по 2 на штангу");
  if(p.base.kind==="legs")add("leg","Ніжка",legs,"висота "+fmtMm(p.base.h)+" мм");
+ if(isHung(p))add("hanger","Навіс для шафки",2*r.carcasses.length,"по 2 на корпус; скільки ваги тримає, звірте з паспортом");
  if(p.type==="kupe"&&r.doors.length){
   var doors=0,spans={},order=[];
   r.doors.forEach(function(d){
@@ -1938,7 +1952,7 @@ function freeDoorWarns(p,R,cc,c,walls,warn){
  var d=cc.tiers,t=p.material.t;if(!d||!d.leaves)return;
  d.cuts.forEach(function(q){
   var full=cc.free.boards.some(function(b){return b.dir==="h"&&Math.abs(b.z+t/2-q)<t&&b.w>=cc.openW-1;});
-  if(!full)warn("Між ярусами дверей потрібна полиця на всю ширину: близько "+Math.round(q+R.legs)+" мм від підлоги.");
+  if(!full)warn("Між ярусами дверей потрібна полиця на всю ширину: близько "+Math.round(q+floorLift(p,R))+" мм від підлоги.");
  });
  d.leaves.forEach(function(lf){
   lf.walls.forEach(function(at,j){
@@ -1948,7 +1962,7 @@ function freeDoorWarns(p,R,cc,c,walls,warn){
     var z=lf.z+v;
     cc.free.boards.forEach(function(b){
      var touch=left?Math.abs(b.x-x)<=t:Math.abs(b.x+b.w-x)<=t;
-     if(b.dir==="h"&&touch&&z+25>b.z&&z-25<b.z+t)warn("Петля на висоті "+Math.round(z+R.legs)+" мм від підлоги впирається в полицю (корпус "+(c+1)+"): посуньте полицю.");
+     if(b.dir==="h"&&touch&&z+25>b.z&&z-25<b.z+t)warn("Петля на висоті "+Math.round(z+floorLift(p,R))+" мм від підлоги впирається в полицю (корпус "+(c+1)+"): посуньте полицю.");
     });
    });
   });
@@ -2136,13 +2150,18 @@ var PRESETS=[
  ["tv","Тумба під ТВ","tumba",[1400,500,400],[1,0,1]],
  ["night","Приліжкова тумба","komod",[400,450,350],[{dr:2}]],
  ["shoes","Взуттєва тумба","tumba",[800,950,350],[3]],
- ["kids","Дитяча шафа","hinged",[800,2100,530],[{shelves:2,z:[1200,1600],rods:1,rz:[1100],dr:2}]]];
+ ["kids","Дитяча шафа","hinged",[800,2100,530],[{shelves:2,z:[1200,1600],rods:1,rz:[1100],dr:2}]],
+ /* шосте значення: висить на стіні, низ на стільки від підлоги */
+ ["wallnight","Навісна тумба","komod",[450,200,320],[{dr:1}],400],
+ ["cubby","Полиця на комірки","shelving",[800,800,300],[1,1],1100],
+ ["bath","Шафка у ванну","hinged",[600,700,180],[2],1200]];
 function presetOf(id){return PRESETS.filter(function(x){return x[0]===id;})[0]||null;}
 function presetProject(s){
  var p=newProject(s[2],s[1]);
  p.size={W:s[3][0],H:s[3][1]};p.depth=s[3][2];
  fillSections(p,s[4]);
  if(p.type==="komod")p.base.kind="legs";
+ if(s.length>5){p.base.kind="wall";p.base.up=s[5];}
  /* під телевізором: двері на кожну секцію, середніх нема — відкрита ніша */
  if(s[0]==="tv"){p.hinged.count=3;p.carcasses[0].doorSet={"0_1":{off:true}};}
  return p;
@@ -2389,7 +2408,7 @@ function estimate(p,r,groups,lay,prices){
   else hw[h.key]={name:h.name,qty:(hw[h.key]?hw[h.key].qty:0)+h.qty};
  });
  /* петлі й напрямні мають кілька видів: кожен зі своєю ціною */
- var order=["confirmat","support","rodHolder","leg","roller","slide","slideSoft","slideRoller","handle"];
+ var order=["confirmat","support","rodHolder","leg","hanger","roller","slide","slideSoft","slideRoller","handle"];
  Object.keys(hw).forEach(function(k){if(k.indexOf("hinge")===0)order.push(k);});
  order.concat(["pushLatch","doorHandle","bracket"]).forEach(function(k){if(hw[k])add(k,k.indexOf("slide")===0?hw[k].name.replace(/ \d+ мм,/,","):hw[k].name,hw[k].qty,"шт.");});
  add("track","Напрямні (верх і низ)",ceil1(track),"м");
@@ -2996,7 +3015,9 @@ function knob(x,z,w,h,Y){return '<rect class="knob" x="'+(x-w/2)+'" y="'+(Y(z)-h
 /* те, що належить деталі (ручка, чашки): ховається й підсвічується разом із нею */
 function withPart(uid,pos,inner){return '<g class="part" data-uid="'+uid+'" data-pos="'+pos+'">'+inner+'</g>';}
 function frontSvg(full){
- var o=overall(),W=o.W,H=o.H,t=P.material.t,legs=R.legs,Y=function(z){return H-legs-z;},s="",c,k,j,n=R.carcasses.length;
+ var o=overall(),W=o.W,H=o.H,t=P.material.t,legs=R.legs,Y=function(z){return H-legs-z;},s="",c,k,j,n=R.carcasses.length,gap0=floorGap(P),ground=H+gap0;
+ /* ширини секцій: під навісним виробом, якщо до підлоги є місце, інакше під підлогою */
+ var under=gap0<220?ground:H;
  if(!(W>0&&H>0&&t>0))return "";
  if(P.niche.on)s+='<rect class="niche" x="0" y="0" width="'+W+'" height="'+H+'"/>';
  for(c=0;c<n;c++){
@@ -3043,7 +3064,7 @@ function frontSvg(full){
    if(lt)s+=badge(x0+t/2,Hc*0.5,1,"s"+c+"L",Y);
    s+=badge(x0+lt+Wi/2,Hc-t/2,2,"t"+c,Y)+badge(x0+lt+Wi/2,off+t/2,3,"b"+c,Y);
    if(cc.sections.length>1)s+=badge(x0+cc.sections[1].x-t/2,Hc*0.3,4,"p"+c+"_0",Y);
-   cc.sections.forEach(function(q2){s+=hd(x0+q2.x,x0+q2.x+q2.w,H+100,f(Math.round(q2.w)),true);});
+   cc.sections.forEach(function(q2){s+=hd(x0+q2.x,x0+q2.x+q2.w,under+100,f(Math.round(q2.w)),true);});
    if(Math.round(Wc)!==Math.round(W))s+=hd(x0,x0+Wc,-70,f(Wc),false);
   }
  }
@@ -3051,7 +3072,7 @@ function frontSvg(full){
   if(!cf.free||!(cf.width>0&&cf.height>0))return;
   s+=freeFront(cf,ci,Y,full);
   var tree=P.carcasses[ci].tree;
-  if(full&&tree.d==="v")tree.kids.forEach(function(kid,i){var box=cf.free.nodes[String(i)];if(box)s+=hd(cf.x+box.x,cf.x+box.x+box.w,H+100,f(Math.round(box.w)),true);});
+  if(full&&tree.d==="v")tree.kids.forEach(function(kid,i){var box=cf.free.nodes[String(i)];if(box)s+=hd(cf.x+box.x,cf.x+box.x+box.w,under+100,f(Math.round(box.w)),true);});
  });
  R.tops.forEach(function(T){
   var i,c=T.c;
@@ -3091,13 +3112,14 @@ function frontSvg(full){
  s+=hd(0,W,-190,f(W),false)+vd(0,H,-110,f(H),false);
  if(R.height>0&&Math.round(R.height)!==Math.round(H))s+=vd(Y(R.height),Y(0),W+110,f(R.height),true);
  /* спільний масштаб: комод поруч із шафою не розтягується на весь екран */
+ if(gap0>0)s+=vd(H,ground,W+110,f(gap0),true);
  var vw=Math.max(W,1500),vh=Math.max(H,2000),left=(W-vw)/2-mx;
  /* вушка розміру всього виробу: видима пігулка й більша невидима площа під палець */
  s+=sizeHandle("sizeW",W,H*0.32,60,180)+sizeHandle("sizeH",W*0.72,0,180,60);
- s='<path class="floor" d="M'+(left+40)+','+H+'H'+(left+vw+2*mx-40)+'"/>'+s;
+ s='<path class="floor" d="M'+(left+40)+','+ground+'H'+(left+vw+2*mx-40)+'"/>'+s;
  /* межа між верхніми й нижніми дверима тягнеться: зверху над усім іншим */
  if(V.showDoors&&P.type==="hinged")s+=doorSplitGrabs(Y);
- return '<svg viewBox="'+left+' '+(H-vh-my)+' '+(vw+2*mx)+' '+(vh+2*my+40)+'" xmlns="http://www.w3.org/2000/svg">'+s+'</svg>';
+ return '<svg viewBox="'+left+' '+(H-vh-my)+' '+(vw+2*mx)+' '+(vh+my+40+Math.max(my,gap0+200))+'" xmlns="http://www.w3.org/2000/svg">'+s+'</svg>';
 }
 /* ---- окремі двері: меню, порожнє місце замість прибраних, межа поділу ---- */
 /* ключ дверки "ярус_номер[_половина]" і її мітка на кресленні: ярус × 10 + номер */
@@ -3240,7 +3262,7 @@ function sectionList(){var out=[];R.carcasses.forEach(function(cc,c){if(cc.free)
   return out;}
 function renderSide(){
  var list=sectionList(),g=Math.min(Math.max(0,V.sideSec),list.length-1),cur2=list[g];
- var t=P.material.t,H=P.niche.on?P.niche.H:P.size.H,Dc=depthOf(P),legs=R.legs,Y=function(z){return H-legs-z;},j;
+ var t=P.material.t,H=P.niche.on?P.niche.H:P.size.H,Dc=depthOf(P),legs=R.legs,Y=function(z){return H-legs-z;},j,gap0=floorGap(P),ground=H+gap0,under=gap0<380?ground:H;
  var front=P.type==="hinged"||P.type==="komod"?t:P.type==="kupe"&&P.doors.mode!=="inside"?doorDepthOf(P):0,D=P.niche.on?P.niche.D:Dc+front;
  if(!cur2||!(H>0&&Dc>0&&t>0)){$("side").innerHTML="";return;}
  var c=cur2.c,k=cur2.k,cc=cur2.cc,sec=cur2.sec,off=cc.off,m=cur2.m||cc.sections.length;
@@ -3285,10 +3307,11 @@ function renderSide(){
   for(j=0;j<sec.z.length;j++)s+=grabRect("shelf",c,k,j,x0,Y(sec.z[j])+t/2-45,Math.max(inD,0));
   for(j=0;j<sec.rodZ.length;j++)s+=grabRect("rod",c,k,j,x0+inD/2-60,Y(sec.rodZ[j])-45,120);
  }
- for(j=0;j<sec.z.length;j++)s+='<text class="txs" x="'+(D+70)+'" y="'+(Y(sec.z[j])+18)+'">'+(sec.z[j]+legs)+' мм</text>';
- for(j=0;j<sec.rodZ.length;j++)s+='<text class="txs" x="'+(D+70)+'" y="'+(Y(sec.rodZ[j])+18)+'">штанга '+(sec.rodZ[j]+legs)+'</text>';
- s+=hd(0,D,H+110,f(D),true)+hd(0,Dc,H+270,f(Dc),true)+vd(Y(cc.height),Y(0),-120,f(cc.height),false);
- $("side").innerHTML='<svg viewBox="-400 -130 '+(D+940)+' '+(H+590)+'" xmlns="http://www.w3.org/2000/svg">'+s+'</svg>';
+ for(j=0;j<sec.z.length;j++)s+='<text class="txs" x="'+(D+70)+'" y="'+(Y(sec.z[j])+18)+'">'+(sec.z[j]+legs+gap0)+' мм</text>';
+ for(j=0;j<sec.rodZ.length;j++)s+='<text class="txs" x="'+(D+70)+'" y="'+(Y(sec.rodZ[j])+18)+'">штанга '+(sec.rodZ[j]+legs+gap0)+'</text>';
+ if(gap0>0)s+='<path class="floor" d="M-200,'+ground+'H'+(D+200)+'"/>'+vd(H,ground,-120,f(gap0),false);
+ s+=hd(0,D,under+110,f(D),true)+hd(0,Dc,under+270,f(Dc),true)+vd(Y(cc.height),Y(0),-120,f(cc.height),false);
+ $("side").innerHTML='<svg viewBox="-400 -130 '+(D+940)+' '+(ground+590)+'" xmlns="http://www.w3.org/2000/svg">'+s+'</svg>';
 }
 
 /* вид під кутом: кожна деталь це коробка {x,y,z,w,d,h}, y від задньої стіни */
@@ -3418,7 +3441,7 @@ function fillMenuHtml(uid){
  if(z===undefined)return "";
  var fix=a.kind!=="rod"&&sec.fx[a.j];
  return (a.kind==="rod"?"":'<button data-act="fixShelf" data-v="'+(fix?0:1)+'">'+(fix?"Зробити рухомою":"Зробити нерухомою")+'</button>')+
-   '<label class="fld menufld"><span>Висота від підлоги, мм</span><div><input type="number" inputmode="numeric" id="fillH" value="'+(z+R.legs)+
+   '<label class="fld menufld"><span>Висота від підлоги, мм</span><div><input type="number" inputmode="numeric" id="fillH" value="'+(z+floorLift(P,R))+
    '"></div></label><button data-act="setFill">Поставити на цю висоту</button><button data-act="delFill">'+(a.kind==="rod"?"Прибрати штангу":"Прибрати полицю")+
    '</button><hr>';
 }
@@ -3434,7 +3457,7 @@ function openAddMenu(x,y,svg){
  /* просвіт, куди торкнулись: між найближчими полицями */
  var t=P.material.t,sg=cc.sections[at.k],lo=cc.off+t,hi=cc.height-t;
  sg.z.concat(sg.tier,sg.covers).forEach(function(q){if(q+t<=z)lo=Math.max(lo,q+t);else if(q>z)hi=Math.min(hi,q);});
- $("ctx").innerHTML='<div class="hd"><b>Корпус '+(at.c+1)+', секція '+(at.k+1)+'</b><div>Висота від підлоги: '+(z+R.legs)+
+ $("ctx").innerHTML='<div class="hd"><b>Корпус '+(at.c+1)+', секція '+(at.k+1)+'</b><div>Висота від підлоги: '+(z+floorLift(P,R))+
    ' мм</div></div><div class="small menunote">'+fitsText(hi-lo,sg.w,cc.innerD)+'</div><button data-act="addShelf">Додати полицю</button>'+
    (noRods(P.type)?"":'<button data-act="addRod">Додати штангу</button>')+(templatesFor(P.type).length?'<hr><div class="hd">Готовий набір на всю секцію</div>':"")+
    templatesFor(P.type).map(function(x){return '<button data-act="tpl" data-v="'+x[0]+'">'+x[1]+'</button>';}).join("");
@@ -3466,7 +3489,7 @@ function fillAction(act,v){
   else{
    var v=Number(String($("fillH").value).replace(",","."));
    if(!(v>0))return true;
-   res=moveFill(P,R,a.kind,a,a,v-R.legs);
+   res=moveFill(P,R,a.kind,a,a,v-floorLift(P,R));
   }
  }else if(act==="delDrawer"){
   a=drawerAt(selUid);if(!a)return true;
@@ -3559,7 +3582,7 @@ function showTip(d,x,y){
  if(d.kind==="size")return placeTip("Висота фасаду: <b>"+(d.h+d.dz)+"</b> мм"+(d.dz>=d.room.max-d.h?"<br>Вище не вміщається":""),x,y);
  if(d.kind==="wall"){var w=R.carcasses[d.c].sections;return placeTip("Секції: <b>"+Math.round(w[d.k].w+d.dx)+"</b> | <b>"+Math.round(w[d.k+1].w-d.dx)+"</b> мм",x,y);}
  if(d.kind==="edge"){var l=R.carcasses[d.c].sections[d.k].dl;return placeTip("Фасади: <b>"+Math.round(l[d.j].h+d.dz)+"</b> / <b>"+Math.round(l[d.j+1].h-d.dz)+"</b> мм",x,y);}
- var h=KIND_NAMES[d.kind]+' від підлоги: <b>'+((d.kind==="drawer"?Math.round(d.z-d.h/2):d.z)+R.legs)+'</b> мм';
+ var h=KIND_NAMES[d.kind]+' від підлоги: <b>'+((d.kind==="drawer"?Math.round(d.z-d.h/2):d.z)+floorLift(P,R))+'</b> мм';
  if(!d.isNew&&(d.to.c!==d.c||d.to.k!==d.k)){
   var a=R.carcasses[d.c].sections[d.k].w,b=R.carcasses[d.to.c].sections[d.to.k].w,less=d.kind==="rod"?4:d.kind==="drawer"?P.drawer.frontLess:P.shelfClear;
   h+='<br>Корпус '+(d.to.c+1)+', секція '+(d.to.k+1);
@@ -4140,7 +4163,7 @@ function hingedBody(){
  var hg=P.hinged,d=R.doors[0]||{count:"",h:"",z:0};
  return '<div class="grid">'+num("hinged.count","Дверей на корпус",hg.count,"шт.","порожньо: за шириною, приблизно по 600 мм",d.count)+num("hinged.gap","Зазор між дверима",hg.gap,"мм")+'</div>'
   +tiersHtml()+hingePick("Петлі")+stepWarn()+'<h3>Свої розміри дверей</h3><p class="small">Порожні поля: програма рахує сама. Свої значення потрібні, наприклад, щоб двері закрили ніжки.</p><div class="grid">'
-  +num("hinged.h","Висота дверей",hg.h,"мм","",d.h)+num("hinged.bottom","Низ дверей від підлоги",hg.bottom,"мм","менше число опускає двері нижче",Math.round(d.z+R.legs))
+  +num("hinged.h","Висота дверей",hg.h,"мм","",d.h)+num("hinged.bottom",isHung(P)?"Низ дверей від низу шафки":"Низ дверей від підлоги",hg.bottom,"мм","менше число опускає двері нижче",Math.round(d.z+R.legs))
   +'</div><div class="row">'+btn("doorsAuto","Повернути розрахункові")+(P.carcasses.some(function(c){return c.doorSet;})?btn("doorsEach","Повернути всі двері як були"):"")+'</div>';
 }
 
@@ -4200,10 +4223,12 @@ var STEPS=[
     num("material.kerf","Пропил",m.kerf,"мм","скільки з'їдає пила за один різ")+num("material.trim","Обрізка краю листа",m.trim,"мм",
     "пошкоджений край, який відпилюють з кожного боку")+num("material.reserve","Запас на брак",m.reserve,"%","на зіпсовані деталі")+'</div>';
   return h+check("material.grain","Декор з напрямком",m.grain,"малюнок дерева: деталі не повертати на 90°");}},
- {name:"На чому стоїть",sum:function(){return P.base.kind==="floor"?"на підлозі":(P.base.kind==="legs"?"ніжки ":"цоколь ")+f(P.base.h)+" мм";},body:function(){
+ {name:"На чому стоїть",sum:function(){if(isHung(P))return "висить на стіні"+(P.niche.on?"":", низ на "+f(P.base.up)+" мм");
+  return P.base.kind==="floor"?"на підлозі":(P.base.kind==="legs"?"ніжки ":"цоколь ")+f(P.base.h)+" мм";},body:function(){
   var h='<div class="opts">'+card("base.kind","floor",P.base.kind==="floor","На підлозі","низ на підлозі")+
     card("base.kind","plinth",P.base.kind==="plinth","Цоколь","низ піднятий, під ним планки")+card("base.kind","legs",P.base.kind==="legs","Ніжки",
-    "увесь корпус піднятий")+'</div>';
+    "увесь корпус піднятий")+(P.type==="kupe"?"":card("base.kind","wall",isHung(P),"Висить на стіні","без ніжок, на навісах"))+'</div>';
+  if(isHung(P))return h+(P.niche.on?"":'<div class="grid">'+num("base.up","Від підлоги до низу",P.base.up,"мм","лише для креслення, деталі не міняються")+'</div>');
   if(P.base.kind!=="floor")h+='<div class="grid">'+num("base.h",P.base.kind==="legs"?"Висота ніжок":"Висота цоколя",P.base.h,"мм")+'</div>';
   h+=check("base.notch.on","У кімнаті є плінтус, який лишається",P.base.notch.on,"у боковинах буде виріз під нього");
   if(P.base.notch.on)h+='<div class="grid">'+num("base.notch.h","Висота плінтуса",P.base.notch.h,"мм")+num("base.notch.d","Виступ від стіни",P.base.notch.d,"мм")+'</div>';
@@ -4247,7 +4272,7 @@ var STEPS=[
   });});
   if(P.carcasses.some(function(c){return c.sections.some(function(s){return s.dr>0;});}))h+=drawerSettings();
   if(!noRods(P.type))h+='<p class="small">Штанга: труба для вішаків. Дві штанги стоять одна над одною (нижня на метр нижче верхньої), наприклад для сорочок і штанів. Полиці тоді вище верхньої.</p><div class="grid">'+
-    num("rodH","Висота штанги, коли вона одна",P.rodH,"мм","від підлоги")+'</div>';
+    num("rodH","Висота штанги, коли вона одна",P.rodH,"мм",isHung(P)?"від низу шафки":"від підлоги")+'</div>';
   h+='<div class="grid">'+num("shelfClear","Зазор полиці по ширині",P.shelfClear,"мм","щоб знімна полиця легко заходила")+'</div>';
   h+=check("snap","Ставити полиці лише по отворах (крок 32 мм)",P.snap,
     "полицетримач: штирок, на якому лежить полиця. Отвори під них свердлять у боковинах через 32 мм, тому висота полиці підганяється під цей крок. Без галочки полицю можна поставити на будь-який міліметр");
@@ -4476,19 +4501,19 @@ var HELP={
  step0:["Виріб",["Назва й кімната: щоб відрізняти вироби в замовленні.","Тип вибирається, коли виріб додають. Потрібен інший тип: додайте новий виріб."]],
  step1:["Розміри",["Галочка «Шафа стоїть у ніші», якщо її вбудовують у заглиблення стіни: тоді вписуються розміри ніші й зазори. Заміряйте нішу в кількох місцях і беріть найменше.","Ширину й висоту можна вписати тут або тягнути вушка на кресленні.","Кількість корпусів ділить виріб на окремі коробки; секції вибираються в кроці «Наповнення».","Порожня глибина означає: порахує програма.","Корпус зазвичай збирають лежачи й піднімають. У ніші програма перевіряє, чи діагональ корпусу пройде під стелею; якщо ні, збирайте стоячи на місці.","Висока шафа без ніші: прикріпіть її до стіни кутниками, щоб не перекинулась."]],
  step2:["Матеріал",["Товщина ДСП, крайка (кромка: стрічка на торці плити), лист і пропил впливають на розміри деталей та розкрій.","Задня стінка з ХДФ рахується окремою деталлю.","«Напрямок декору» забороняє повертати деталі на листі."]],
- step3:["На чому стоїть",["Виріб стоїть на підлозі, на цоколі або на ніжках; висота корпусу перераховується.","Виріз під плінтус потрібен, коли шафа стає впритул до стіни."]],
+ step3:["На чому стоїть",["Виріб стоїть на підлозі, на цоколі або на ніжках; висота корпусу перераховується.","«Висить на стіні» (крім купе): без ніжок і цоколя. «Від підлоги до низу» потрібне лише для креслення, деталі не міняються.","У фурнітуру додаються навіси, по два на корпус. Скільки ваги вони тримають і де свердлити під них, дивіться в паспорті навіса: на кресленнях присадок цих отворів немає.","Виріз під плінтус потрібен, коли шафа стає впритул до стіни."]],
  step4:["Двері",["Окремі двері міняють дотиком по них на кресленні. Якщо змінити кількість дверей, секцій чи ярусів, окремі налаштування скидаються.","Двері на петлях стають так, щоб кожні мали боковину чи перегородку для петель: при секціях різної ширини й двері різні.","Двері на петлях можна поділити на яруси: висота й кількість у кожного свої, 0 дверей дає відкриту нішу. На межах стоять нерухомі полиці.","Купе: виберіть, де стоять двері, скільки їх і доріжок.","Петлі: звичайні, з доводчиком або під натиск. Накладну чи напівнакладну програма визначає сама. Коли є шухляди, з’являється галочка «Петлі 165°». Розміри деталей вибір не міняє.","Розміри профілю тут орієнтовні: впишіть свої, від виробника.","Двері на петлях: кількість, зазор, висота й низ від підлоги."]],
  step5:["Наповнення",["Угорі вибирається, на скільки секцій (частин між стінками) поділений корпус.","Вільний поділ дозволяє полицю на всю ширину, коротку стінку внизу чи відкриту частину: наповнюєте прямо на кресленні. Двері стають за стінками на всю висоту.","Полиці бувають рухомі (на полицетримачах) чи нерухомі (на конфірматах). Окрему змінюють натиском на неї.","Кнопки ＋ і − додають полиці, штанги й шухляди в кожну секцію.","Напрямні шухляд: кулькові, з доводчиком або роликові. Розміри деталей вибір не міняє; для роликових зазор і отвори звірте з паспортом.","Готовий набір заповнює секцію за один дотик.","Висота штанги від підлоги: для довгого одягу (пальта, сукні) 1600–1900 мм, для короткого (сорочки, піджаки) 900–1100 мм; дві штанги одна над одною беруть короткий одяг.","«Що лежатиме на полицях»: від цього залежить, якої довжини полиця не прогнеться. Стелаж спочатку рахується під книги, решта під білизну й посуд.","Зручніше пальцем: тягніть деталі на кресленні."]],
  step6:["Перевірка",["Тут зібрані зауваження: прогин полиць, нестача місця, двері й шухляди.","Прогин полиці рахується за її довжиною, товщиною плити й вагою на ній. Зауваження є, коли за дверима понад 5 мм, на видноті понад 3 мм.","Наприклад, ДСП 18 мм за дверима: під білизну й посуд до 880 мм, під книги до 740 мм.","Комод від 60 см: порада прикрутити до стіни. Червоне зауваження, якщо він перекинеться вже від 8 кг на висунутій шухляді (європейська норма EN 14749). Це розрахунок, не офіційне випробування.","Перегляньте їх перед порізкою."]],
  parts:["Список деталей",["Натисніть назву деталі, щоб змінити розмір чи крайку; повернути можна розрахунковий.","«Своя деталь» додає те, чого програма не порахувала.","Під списком видно приблизну вагу виробу й найважчої деталі: щоб знати, скільки людей брати на монтаж. Рахуються лише плити.","Друк, «Поділитися» й файл для Excel — під списком."]],
  drill:["Присадки",["Креслення кожної деталі з отворами: конфірмати, полицетримачі, петлі, напрямні, штанги.","Колір отвору на кресленні такий самий, як кружок у таблиці під ним. Кружки на великих деталях намальовані більшими за отвір, щоб їх було видно; точні діаметри в таблиці.","Координати в таблиці під кресленням, у міліметрах. Щоб надрукувати, спершу розгорніть «Присадки», потім «Друк» у списку деталей.","Напрямні, штанги й планки петель у різних виробників свої: звірте перед свердлінням.","Точність свердління за посібником: петлі ±0,3 мм, конфірмати й шканти ±0,5 мм, полицетримачі ±1,5 мм.","Отвір під полицетримач: на 3 мм нижче полиці, за 37 мм від країв. Планки петель теж стоять за 37 мм від переду: перевірте, чи не збігаються.","На перегородці заповнений кружок означає праву сторону, порожній — ліву."]],
- hw:["Фурнітура",["Конфірмати, ніжки, напрямні, петлі й ручки рахуються за виробом.","Кожен вид петель і напрямних стоїть окремим рядком і має свою ціну в кошторисі.","Шурупи задньої стінки рахуються по її краю, крок до 200 мм. У перегородки й полиці закручуйте окремо.","Петлі за висотою дверей: дві до 1000 мм, три до 1500, чотири до 2000, вище п'ять. Важкі двері звірте з таблицею виробника.","Кількості перевірте перед покупкою."]],
+ hw:["Фурнітура",["Конфірмати, ніжки, напрямні, петлі й ручки рахуються за виробом.","Навісному виробу замість ніжок рахуються навіси.","Кожен вид петель і напрямних стоїть окремим рядком і має свою ціну в кошторисі.","Шурупи задньої стінки рахуються по її краю, крок до 200 мм. У перегородки й полиці закручуйте окремо.","Петлі за висотою дверей: дві до 1000 мм, три до 1500, чотири до 2000, вище п'ять. Важкі двері звірте з таблицею виробника.","Кількості перевірте перед покупкою."]],
  cost:["Кошторис",["Впишіть свої ціни: вони спільні для всіх виробів і замовлень.","Робота й доставка зберігаються в цьому виробі й додаються в кошторис замовлення."]],
  sum:["Площа й залишки",["Скільки квадратних метрів у деталях і що лишиться з листів.","Натисніть на матеріал, щоб побачити розміри залишків."]],
  sheets:["Листи",["Деталі розкладаються самі, окремо за матеріалом і товщиною.","Деталь можна перетягнути на інший лист (на телефоні спершу затисніть), а дотиком повернути.","«Розкласти заново» повертає автоматичний розкрій."]],
  orders:["Замовлення",["Кнопка «Навчання»: короткі уроки із завданнями на пробних виробах; ваші замовлення не чіпаються.","Слова, підкреслені пунктиром, мають пояснення: торкніться слова. Усі слова з пошуком: кнопка «Словничок» унизу цієї підказки.","Замовлення: кілька виробів разом, наприклад меблі на всю квартиру.","Кнопка «Навчитися за 3 хвилини»: пробна шафа й п'ять завдань унизу екрана. Пробна шафа не зберігається.","Нове замовлення одразу просить назву; виріб відкривається натиском на картку.","«＋ Додати виріб» питає тип; далі тип не міняється.","«Разом по замовленню»: усі деталі, фурнітура, кошторис і спільні листи.","«⋯» біля замовлення: назва, копія, файл, видалення. «⋯» біля виробу: те саме для виробу."]],
  ask:["Новий виріб",["Тут лише головне: розміри, секції, наповнення й двері. Усе вже заповнене.","Галочка «Шафа стоїть у ніші»: тоді вписуєте розміри ніші. «Порожня: поділю сам на кресленні» дає шафу без начинки для вільного поділу.","Торкніться секції на кресленні, щоб налаштувати саме її.","«Створити» відкриває виріб із цими налаштуваннями, «Пропустити» — готовий приклад. Далі все редагується."]],
- types:["Які бувають вироби",["Шафа-купе: розсувні двері. Шафа з дверима: двері на петлях.","Відкрита шафа: штанги й полиці без дверей. Стелаж: самі полиці.","Комод: низький, із шухлядами й накладними фасадами.","Тумба: низька, з двома дверцятами, на ніжках. Антресоль: окрема шафка під стелею.","«Або готовий»: пенал, шафа для книг, тумба під ТВ (посередині відкрита ніша), приліжкова тумба з двома шухлядами, взуттєва тумба, дитяча шафа. Це ті самі вироби з уже підібраними розмірами й наповненням.","Одразу з’явиться готовий приклад, переробляйте під себе. Тип потім не міняється: потрібен інший, додайте новий виріб."]],
+ types:["Які бувають вироби",["Шафа-купе: розсувні двері. Шафа з дверима: двері на петлях.","Відкрита шафа: штанги й полиці без дверей. Стелаж: самі полиці.","Комод: низький, із шухлядами й накладними фасадами.","Тумба: низька, з двома дверцятами, на ніжках. Антресоль: окрема шафка під стелею.","«Або готовий»: пенал, шафа для книг, тумба під ТВ (посередині відкрита ніша), приліжкова тумба з двома шухлядами, взуттєва тумба, дитяча шафа; навісні: тумба із шухлядою, полиця на комірки, шафка у ванну. Це ті самі вироби з уже підібраними розмірами й наповненням.","Одразу з’явиться готовий приклад, переробляйте під себе. Тип потім не міняється: потрібен інший, додайте новий виріб."]],
  together:["Разом по замовленню",["Деталі всіх виробів. Номер «2.5» означає: виріб 2, деталь 5.","Плити однакової товщини й розміру листа розкладаються на спільні листи, тож відходів менше.","Листи стоять поруч: натисніть на лист, щоб збільшити, ще раз, щоб зменшити. Друкуються великими.","Ціни спільні з виробами; роботу й доставку вписують у кожному виробі.","Листи тут складаються заново: перекладання деталей вручну в окремих виробах не враховується."]],
  save:["Збереження",["Замовлення зберігаються самі в цьому браузері.","«↶ Скасувати» повертає попередній крок, «⋯» → «Копія» робить другий варіант.","«⋯» → «У файл» і «Відкрити з файлу» переносять виріб на інший пристрій.","Усе замовлення: «⋯» біля його назви, «Зберегти у файл»."]]
 };
@@ -4508,6 +4533,7 @@ var GLOSS=[
  ["sag","Прогин полиці","прогнеться приблизно|прогин(?:у|ом)? полиц(?:і|ь)","Наскільки полиця опуститься посередині під вагою за кілька тижнів. Рахується за довжиною, товщиною плити й тим, що на ній лежить. За дверима допустимо до 5 мм, на видноті до 3 мм. Що допомагає: коротша полиця, товща плита, брусок жорсткості знизу, шурупи крізь задню стінку, стійка посередині.",""],
  ["plate","Планка петлі","(?:монтажн[а-яі]* )?планк(?:а|и|у|ою|ці) петл(?:і|ь)|планк(?:а|и|у|ок|ами|ах) петель","Частина петлі, яку прикручують до стінки шафи всередині (монтажна планка). На неї защіпається та частина, що стоїть на дверях.","hinge:plate"],
  ["cup","Чашка петлі","чашк(?:а|и|у|ою) петл(?:і|ь|ей)|чашк(?:а|и|у|ою|ок)","Кругла частина петлі, яка втоплюється в двері. Під неї на внутрішньому боці дверей свердлять круглу виїмку Ø35 мм, не наскрізь.","hinge:cup"],
+ ["hanger","Навіс","навіс(?:и|а|ів|у|ом|ами|ах)?","Кріплення, на якому шафка висить на стіні: одна частина в корпусі, друга прикручена до стіни. На шафку ставлять два.",""],
  ["hinge","Петля","петл(?:я|і|ю|ею|ь|ями|ях)|петель","Тримає двері й дає їм відчинятися. Меблева петля складається з чашки (на дверях) і планки (на стінці шафи).","hinge:all"],
  ["confirmat","Конфірмат","конфірмат(?:и|а|ів|ами|ах|ом)?|євровинт(?:и|ів)?","Товстий гвинт під шестигранний ключ, яким стягують деталі корпусу (євровинт). Одну деталь свердлять наскрізь, другу в торець.","confirmat"],
  ["pin","Полицетримач","полицетримач(?:і|а|ів|ами|ах|ем)?","Маленький штифт, який вставляють в отвір у стінці. На чотирьох таких лежить рухома полиця.","pin"],
@@ -4634,6 +4660,10 @@ document.addEventListener("keydown",function(ev){
 });
 /* ---- Версія й «Що нового». Після кожного оновлення: новий номер і запис ПЕРШИМ у списку ---- */
 var CHANGES=[
+ ["2.17","13.12.2026",[
+  "Меблі на стіну: у кроці «На чому стоїть» з’явився вибір «Висить на стіні» (крім купе). Вкажіть, скільки від підлоги до низу, і це буде видно на кресленні.",
+  "Навіси додаються у фурнітуру й кошторис, по два на корпус. Впишіть свою ціну.",
+  "Три нові готові вироби: навісна тумба, полиця на комірки, шафка у ванну."],3],
  ["2.16","13.12.2026",[
   "Петлі на вибір: звичайні, з доводчиком або під натиск без ручок (крок «Двері»). Біля шухляд можна поставити петлі 165°.",
   "Напрямні на вибір: кулькові, з доводчиком або роликові (крок «Наповнення»). Кожен вид має свою ціну в кошторисі.",
@@ -5016,7 +5046,7 @@ var LESSONS=[
    ok:function(){var set=P.carcasses[0].doorSet||{},k;for(k in set)if(set[k].split)return true;return false;}}
  ]},
  {name:"Ніша й замір",start:function(){learnCabinet(1800,2400,"Розміри");},
-  end:"Тепер шафа стане на місце. Заміряйте нішу в кількох місцях і завжди беріть менше.",tasks:[
+  end:"Тепер шафа стане на місце. Заміряйте нішу в кількох місцях і завжди беріть менше. До речі, у кроці «На чому стоїть» інші меблі (крім купе) можна повісити на стіну.",tasks:[
   {t:"Шафа стоятиме в заглибленні стіни. Поставте галочку «Шафа стоїть у ніші».",at:'[data-k="niche.on"]',
    ok:function(){return !!P.niche.on;}},
   {t:"Ширину ніші заміряли внизу й угорі: 1804 і 1812. Впишіть меншу в «Ширина ніші».",at:'[data-k="niche.W"]',
