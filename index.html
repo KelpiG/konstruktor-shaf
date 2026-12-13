@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Конструктор шаф</title>
+<title>Конструктор шаф онлайн: деталі, креслення, розкрій ДСП</title>
+<meta name="description" content="Конструктор шаф і меблів онлайн для меблярів: розрахунок деталей шафи-купе, шаф і комодів, креслення, присадки, розкрій листів ДСП, крайка, фурнітура й кошторис.">
 <style>
 :root{color-scheme:light;--ground:#E7EBE6;--sheet:#FBFCFA;--ink:#22272B;--ink2:#55606A;--line:#C5CCC6;--line2:#E1E6E0;--tape:#F3B700;--tape2:#FFF0B3;--pencil:#C93C28;--ok:#2E7A4E;--fd:"Bahnschrift","Barlow Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;--fb:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 *{box-sizing:border-box}
@@ -221,14 +222,16 @@ summary{cursor:pointer;font:700 16px var(--fd);padding:6px 0}
 @media print{.panel.shut>.pb{display:block}.fold{padding:4px 0;min-height:0}.fold::before{display:none}}
 .floor{fill:none;stroke:var(--pencil);stroke-width:5}
 .knob{fill:var(--ink);pointer-events:none}
-/* панель «Помилка?»: язичок збоку */
-#bReport{position:fixed;right:0;top:62%;z-index:30;writing-mode:vertical-rl;min-height:0;width:30px;padding:12px 4px;border:1px solid var(--ink);border-right:0;border-radius:6px 0 0 6px;background:var(--tape);color:var(--ink);font:700 14px var(--fd)}
+/* панель «Відгук»: язичок збоку */
+#bReport{position:fixed;right:0;top:50%;z-index:30;writing-mode:vertical-rl;min-height:0;width:30px;padding:12px 4px;border:1px solid var(--ink);border-right:0;border-radius:6px 0 0 6px;background:var(--tape);color:var(--ink);font:700 14px var(--fd)}
 #report{position:fixed;right:8px;bottom:8px;z-index:55;width:min(340px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;box-sizing:border-box;padding:14px;background:var(--sheet);border:1px solid var(--ink);border-radius:6px;box-shadow:0 8px 28px rgba(0,0,0,.25)}
 #report[hidden],#bReport[hidden]{display:none}
 #report textarea{width:100%;box-sizing:border-box}
 .rephead{justify-content:space-between;align-items:center}
 #report .row+.row,#report p+.row{margin-top:8px}
 #repSpot:empty{display:none}
+.team{margin-bottom:14px;padding:12px 14px;background:var(--sheet);border:1px solid var(--line);border-left:4px solid var(--tape);border-radius:4px}
+.team p{margin:0}.team button{margin-top:10px}.team button[hidden]{display:none}
 #repHint{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:56;display:flex;gap:10px;align-items:center;width:max-content;max-width:calc(100vw - 16px);box-sizing:border-box;padding:10px 12px;background:var(--tape);color:var(--ink);border:1px solid var(--ink);border-radius:6px;font-weight:700}
 #repDot{position:fixed;z-index:56;width:36px;height:36px;margin:-18px 0 0 -18px;border:4px solid #a3351c;border-radius:50%;box-sizing:border-box;pointer-events:none}
 #repHint[hidden],#repDot[hidden]{display:none}
@@ -370,6 +373,12 @@ body.learning{padding-bottom:180px}
 .gloss-in{margin:0 0 8px}
 @media print{.term{text-decoration:none}}
 </style>
+<link rel="canonical" href="https://kelpig.github.io/konstruktor-shaf/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kelpig.github.io/konstruktor-shaf/">
+<meta property="og:title" content="Конструктор шаф онлайн для меблярів">
+<meta property="og:description" content="Деталі, креслення, присадки, розкрій листів і кошторис.">
+<meta property="og:image" content="https://kelpig.github.io/konstruktor-shaf/icon-512.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
@@ -379,8 +388,9 @@ body.learning{padding-bottom:180px}
 <body>
 <div id="banner" class="warn noprint" role="alert" hidden></div>
 <div id="screenProjects" class="noprint">
-<header class="tape"><h1>Конструктор шаф</h1><p>Шафи й комоди: деталі, креслення, розкрій. Працює без інтернету.</p></header>
+<header class="tape"><h1>Конструктор шаф</h1><p>Шафи-купе, шафи й комоди: розрахунок деталей, креслення, присадки, розкрій листів і кошторис. Працює без інтернету.</p></header>
 <div class="page">
+<div class="team"><p><b>Привіт!</b> Ми маленька команда і робимо цей застосунок для меблярів. Спробуйте його та напишіть нам: що зручно, а що ні, що сподобалось, а що не так. Кожен відгук допомагає зробити його кращим.</p><button type="button" id="teamBtn" data-a="report" hidden>Написати відгук</button></div>
 <div class="row" style="margin-bottom:12px"><button type="button" class="primary" data-a="new">＋ Нове замовлення</button><button type="button" data-a="import">Відкрити з файлу</button><button type="button" data-a="learn">Навчання</button><button type="button" class="q noprint" data-a="help" data-id="all" aria-label="Підказка: як користуватись">?</button></div>
 <div id="news"></div>
 <div id="projects"></div>
@@ -454,11 +464,11 @@ body.learning{padding-bottom:180px}
 </div>
 </div>
 </div>
-<button type="button" id="bReport" class="noprint" data-a="report" hidden>Помилка?</button>
-<div id="report" class="noprint" role="dialog" aria-label="Повідомити про помилку" hidden>
-<div class="row rephead"><b>Що не так?</b><button type="button" class="q" data-a="help" data-id="report" aria-label="Підказка: звіт про помилку">?</button></div>
-<textarea id="repText" rows="4" placeholder="Наприклад: натиснув «＋ Полиць», а полиця не з'явилась"></textarea>
-<label class="fld"><span>А як мало бути?</span><textarea id="repWant" rows="2" placeholder="Наприклад: полиця мала стати посередині"></textarea></label>
+<button type="button" id="bReport" class="noprint" data-a="report" hidden>Відгук / помилка</button>
+<div id="report" class="noprint" role="dialog" aria-label="Відгук або помилка" hidden>
+<div class="row rephead"><b>Відгук або помилка</b><button type="button" class="q" data-a="help" data-id="report" aria-label="Підказка: відгук і помилки">?</button></div>
+<label class="fld"><span>Що сподобалось, а що не так?</span><textarea id="repText" rows="4" placeholder="Наприклад: розкрій зручний, а от «＋ Полиць» не додав полицю"></textarea></label>
+<label class="fld"><span>Що змінити або як мало бути?</span><textarea id="repWant" rows="2" placeholder="Наприклад: полиця мала стати посередині"></textarea></label>
 <div class="row"><button type="button" data-a="repPoint">Показати, де</button></div>
 <p class="small" id="repSpot"></p>
 <div class="row"><button type="button" class="primary" data-a="repSend">Надіслати</button><button type="button" data-a="repClose">Закрити</button></div>
@@ -4780,7 +4790,7 @@ function shareText(){
  M.groups.forEach(function(g){L.push("Листів "+matName(g.id)+": "+sheetCount(g.id)+" (лист "+P.material.sheetL+"×"+P.material.sheetW+" мм).");});
  return L.join("\n");
 }
-/* ---- Звіти про помилки (на час розробки): летять у Google-форму ---- */
+/* ---- Відгуки й звіти про помилки (на час розробки): летять у Google-форму ---- */
 /* адресу форми дає лише версія за посиланням (build.js): файл для телефону лишається без мережі */
 var REPORT={url:window.REPORT_URL||"",
  text:"entry.193615378",data:"entry.1572103227",key:"shafa-reports"};
@@ -4882,7 +4892,7 @@ function repClean(s){return String(s||"").replace(/^\s+|\s+$/g,"").slice(0,4000)
 function reportSend(text,want){
  text=repClean(text);want=repClean(want);
  if(!text)return false;
- if(want)text="Що не так: "+text+"\nЯк мало бути: "+want;
+ if(want)text="Відгук: "+text+"\nЩо змінити: "+want;
  var data=reportData(),n=Math.ceil(data.length/REPORT_PART),stamp=new Date().toISOString(),i;
  for(i=0;i<n;i++)reportQueue.push({text:i?"(продовження звіту "+stamp+", частина "+(i+1)+" з "+n+")":text,data:data.slice(i*REPORT_PART,(i+1)*REPORT_PART)});
  reportSpot("");
@@ -4915,7 +4925,7 @@ function reportOpen(on){
 }
 function reportInit(ls){
  reportStore=ls;
- $("bReport").hidden=!REPORT.url;
+ $("bReport").hidden=$("teamBtn").hidden=!REPORT.url;
  try{reportQueue=JSON.parse(ls.getItem(REPORT.key)||"[]")||[];}catch(e){reportQueue=[];}
  window.addEventListener("online",reportFlush);
  ["pointerdown","input"].forEach(function(t){window.addEventListener(t,function(ev){if(repIn(ev.target,["report"]))reportStay();},true);});
@@ -4963,7 +4973,7 @@ var HELP={
  ask:["Новий виріб",["Тут лише головне: розміри, секції, наповнення й двері. Усе вже заповнене.","Галочка «Шафа стоїть у ніші»: тоді вписуєте розміри ніші. «Порожня: поділю сам на кресленні» дає шафу без начинки для вільного поділу.","Торкніться секції на кресленні, щоб налаштувати саме її.","Галочка «Задня стінка з ХДФ» вмикає задню стінку одразу. Двері в шафи з дверима та купе є самі; на щойно створеному виробі вони показані, а коли додаєте полицю чи штангу, ховаються.","«Створити» відкриває виріб із цими налаштуваннями, «Пропустити» — готовий приклад. Далі все редагується."]],
  types:["Які бувають вироби",["Шафа-купе: розсувні двері. Шафа з дверима: двері на петлях.","Відкрита шафа: штанги й полиці без дверей. Стелаж: самі полиці. У обох двері можна ввімкнути пізніше в кроці «Двері».","Комод: низький, із шухлядами й накладними фасадами.","Тумба: низька, з двома дверцятами, на ніжках. Антресоль: окрема шафка під стелею.","«Або готовий»: пенал, шафа для книг, тумба під ТВ (посередині відкрита ніша), приліжкова тумба з двома шухлядами, взуттєва тумба, дитяча шафа; навісні: тумба із шухлядою, полиця на комірки, шафка у ванну. Це ті самі вироби з уже підібраними розмірами й наповненням.","Одразу з’явиться готовий приклад, переробляйте під себе. Тип потім не міняється: потрібен інший, додайте новий виріб."]],
  together:["Разом по замовленню",["Деталі всіх виробів. Номер «2.5» означає: виріб 2, деталь 5.","Плити однакової товщини й розміру листа розкладаються на спільні листи, тож відходів менше.","Листи стоять поруч: натисніть на лист, щоб збільшити, ще раз, щоб зменшити. Друкуються великими.","Ціни спільні з виробами; роботу й доставку вписують у кожному виробі.","Листи тут складаються заново: перекладання деталей вручну в окремих виробах не враховується."]],
- report:["Звіт про помилку",["Напишіть, що не так, і, якщо можете, як мало бути.","«Показати, де»: торкніться деталі чи кнопки, на якій проблема. Натиск нічого не змінить, лише позначить місце.","Разом зі звітом ідуть відкритий виріб, ваші останні 20 дій і відомості про пристрій: браузер, система (з них видно, телефон це чи комп'ютер) та розмір вікна. Назва проєкту й ціни не надсилаються.","Після «Надіслати» вікно закривається саме.","Диктувати можна мікрофоном на клавіатурі телефона чи планшета."]],
+ report:["Відгук або помилка",["Пишіть усе: що сподобалось, що незручно, що не так. Нам корисно і хороше, і погане.","Якщо це помилка, напишіть, як мало бути.","«Показати, де»: торкніться деталі чи кнопки, на якій проблема. Натиск нічого не змінить, лише позначить місце.","Разом зі звітом ідуть відкритий виріб, ваші останні 20 дій і відомості про пристрій: браузер, система (з них видно, телефон це чи комп'ютер) та розмір вікна. Назва проєкту й ціни не надсилаються.","Після «Надіслати» вікно закривається саме.","Диктувати можна мікрофоном на клавіатурі телефона чи планшета."]],
  save:["Збереження",["Замовлення зберігаються самі в цьому браузері.","«↶ Скасувати» повертає попередній крок, «⋯» → «Копія» робить другий варіант.","«⋯» → «У файл» і «Відкрити з файлу» переносять виріб на інший пристрій.","Усе замовлення: «⋯» біля його назви, «Зберегти у файл»."]]
 };
 HELP.news=["Що нового",[]];
@@ -5109,6 +5119,9 @@ document.addEventListener("keydown",function(ev){
 });
 /* ---- Версія й «Що нового». Після кожного оновлення: новий номер і запис ПЕРШИМ у списку ---- */
 var CHANGES=[
+ ["2.24","13.12.2026",[
+  "На першій сторінці з’явилось вітання від нашої команди й кнопка «Написати відгук».",
+  "Кнопка «Помилка?» тепер називається «Відгук / помилка»: пишіть і про те, що сподобалось, і про те, що не так."],2],
  ["2.23","13.12.2026",[
   "Вікно «Помилка?» після «Надіслати» тепер закривається саме.",
   "Панель уроку й меню деталі більше не ховають кнопку «Надіслати».",
@@ -6044,7 +6057,7 @@ document.addEventListener("click",function(ev){
   else if(name==="repClose")reportOpen(false);
   else if(name==="repPoint")reportPointStart();
   else if(name==="repBack")reportPointStop();
-  else if(name==="repSend"){if(reportSend($("repText").value,$("repWant").value)){$("repText").value="";$("repWant").value="";if(reportWaiting())$("repMsg").textContent="Надсилаю…";}else $("repMsg").textContent="Напишіть, що сталося.";}
+  else if(name==="repSend"){if(reportSend($("repText").value,$("repWant").value)){$("repText").value="";$("repWant").value="";if(reportWaiting())$("repMsg").textContent="Надсилаю…";}else $("repMsg").textContent="Напишіть кілька слів.";}
   else if(name==="freeStart")freeStart();
   else if(name==="freeEmpty")freeEmpty();
   else if(name==="resetZ"){P.carcasses.forEach(function(c){c.sections.forEach(function(s){s.z=null;s.rz=null;});});commit();}
