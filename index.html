@@ -303,6 +303,25 @@ input[type=search]{width:100%;padding:8px 9px;border:1px solid var(--line);borde
 #helpBody ul{margin:0;padding-left:20px}
 #helpBody li{margin:8px 0}
 #helpBody .hrow{margin-top:14px}
+/* пошук «Знайти»: зверху, щоб клавіатура на телефоні не закривала результати */
+#sx{position:fixed;inset:0;z-index:71;background:rgba(34,39,43,.45);display:flex;align-items:flex-start;justify-content:center}
+#sx[hidden]{display:none}
+#sxBody{box-sizing:border-box;width:min(560px,100%);max-height:88vh;overflow:auto;background:var(--sheet);border-bottom:2px solid var(--ink);border-radius:0 0 16px 16px;padding:12px 16px 16px;color:var(--ink)}
+.sxhead{display:flex;gap:8px;align-items:center;position:sticky;top:-12px;background:var(--sheet);padding:12px 0 8px;margin-top:-12px;z-index:1}
+.sxhead input{flex:1;min-width:0;font-size:16px;padding:10px 12px}
+.sxit{display:block;width:100%;box-sizing:border-box;text-align:left;margin:6px 0;padding:10px 12px;border:1px solid var(--ink);border-radius:6px;background:var(--sheet);color:var(--ink);font:inherit}
+.sxit b{font:700 16px var(--fb)}
+.sxit span{display:block;font-weight:400}
+.sxit .sxkind{display:inline-block;margin-left:6px;padding:1px 7px;border:1px solid var(--ink2);border-radius:10px;font-size:12px;color:var(--ink2);vertical-align:middle}
+.sxwhere{font-size:13.5px;color:var(--ink);margin-top:3px}
+.sxtext{font-size:13px;color:var(--ink2);margin-top:2px}
+.sxopen{margin-top:4px;font-size:13px;font-weight:700!important;color:var(--ink2)}
+button.sxit:hover .sxopen,button.sxit:focus .sxopen{text-decoration:underline}
+.sxit.off,.sxit.info{background:#F4F1EA;border-style:dashed}
+.sxchips button{padding:6px 12px}
+.find svg{vertical-align:-4px}
+button.find{display:inline-flex;align-items:center;gap:4px}
+.panel,.learnmark{scroll-margin-top:110px}
 /* замовлення */
 .order{margin:0 0 22px}
 .proj{cursor:pointer}
@@ -637,7 +656,7 @@ body.learning{padding-bottom:180px}
 <header class="tape"><h1>Конструктор шаф</h1><p>Шафи-купе, шафи й комоди: розрахунок деталей, креслення, присадки, розкрій листів і кошторис. Працює без інтернету.</p></header>
 <div class="page">
 <div class="team"><p><b>Привіт!</b> Ми маленька команда і робимо цей застосунок для меблярів. Спробуйте його та напишіть нам: що зручно, а що ні, що сподобалось, а що не так. Кожен відгук допомагає зробити його кращим.</p><button type="button" id="teamBtn" data-a="report" hidden>Написати відгук</button></div>
-<div class="row" style="margin-bottom:12px"><button type="button" class="primary" data-a="new">＋ Нове замовлення</button><button type="button" data-a="import">Відкрити з файлу</button><button type="button" data-a="learn">Навчання</button><button type="button" data-a="shareApp">Поділитися застосунком</button><button type="button" class="q noprint" data-a="help" data-id="all" aria-label="Підказка: як користуватись">?</button></div>
+<div class="row" style="margin-bottom:12px"><button type="button" class="primary" data-a="new">＋ Нове замовлення</button><button type="button" data-a="import">Відкрити з файлу</button><button type="button" data-a="learn">Навчання</button><button type="button" data-a="shareApp">Поділитися застосунком</button><button type="button" class="find noprint" data-a="find" aria-label="Знайти функцію чи підказку"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15 15l6 6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span> Знайти</span></button><button type="button" class="q noprint" data-a="help" data-id="all" aria-label="Підказка: як користуватись">?</button></div>
 <div id="news"></div>
 <div id="findBox" class="row" hidden><label class="fld find"><span>Пошук за назвою</span><input type="search" id="find" placeholder="замовлення, виріб або кімната" autocomplete="off"></label></div>
 <div id="projects"></div>
@@ -678,7 +697,7 @@ body.learning{padding-bottom:180px}
 </div>
 </div>
 <div id="screenProject" hidden>
-<header class="top noprint"><button type="button" class="back" data-a="home" aria-label="Мої замовлення" title="Мої замовлення">←<span class="wide"> Мої замовлення</span></button><b id="title" data-a="rename" title="Натисніть, щоб змінити назву"></b><button type="button" class="pencil" data-a="rename" aria-label="Змінити назву виробу" title="Змінити назву">✎</button><input type="text" id="titleEdit" maxlength="80" aria-label="Назва виробу" hidden><button type="button" data-a="undo" id="bUndo" aria-label="Скасувати" title="Скасувати" disabled>↶<span class="wide"> Скасувати</span></button><details class="headmore" id="headMore"><summary aria-label="Інші дії">⋯</summary><div><button type="button" data-a="copyThis">Копія</button><button type="button" data-a="exportThis">У файл</button><button type="button" data-a="shareThis">Поділитися</button></div></details><button type="button" class="q noprint" data-a="help" data-id="all" aria-label="Підказка: уся інструкція">?</button></header>
+<header class="top noprint"><button type="button" class="back" data-a="home" aria-label="Мої замовлення" title="Мої замовлення">←<span class="wide"> Мої замовлення</span></button><b id="title" data-a="rename" title="Натисніть, щоб змінити назву"></b><button type="button" class="pencil" data-a="rename" aria-label="Змінити назву виробу" title="Змінити назву">✎</button><input type="text" id="titleEdit" maxlength="80" aria-label="Назва виробу" hidden><button type="button" data-a="undo" id="bUndo" aria-label="Скасувати" title="Скасувати" disabled>↶<span class="wide"> Скасувати</span></button><details class="headmore" id="headMore"><summary aria-label="Інші дії">⋯</summary><div><button type="button" data-a="copyThis">Копія</button><button type="button" data-a="exportThis">У файл</button><button type="button" data-a="shareThis">Поділитися</button></div></details><button type="button" class="q noprint" data-a="find" aria-label="Знайти функцію чи підказку" title="Знайти (клавіша /)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15 15l6 6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button><button type="button" class="q noprint" data-a="help" data-id="all" aria-label="Підказка: уся інструкція">?</button></header>
 <div class="stick noprint"><nav class="tabs" id="tabs" role="tablist" aria-label="Розділи виробу"><button type="button" role="tab" id="tab_make" class="on" data-a="tab" data-id="make">Виріб</button><button type="button" role="tab" id="tab_parts" data-a="tab" data-id="parts">Деталі</button><button type="button" role="tab" id="tab_drill" data-a="tab" data-id="drill">Присадки</button><button type="button" role="tab" id="tab_money" data-a="tab" data-id="money">Гроші</button></nav>
 <div class="bar" id="bar"></div></div>
 <div id="app">
@@ -744,6 +763,7 @@ body.learning{padding-bottom:180px}
 <div id="repHint" class="noprint" role="status" hidden><span>Торкніться місця, де проблема</span><button type="button" data-a="repBack">Назад</button></div>
 <div id="repDot" class="noprint" hidden></div>
 <div id="help" class="noprint" role="dialog" aria-label="Підказка" hidden><div id="helpBody"></div></div>
+<div id="sx" class="noprint" role="dialog" aria-label="Пошук" hidden><div id="sxBody"></div></div>
 <div id="term" class="noprint" role="dialog" aria-label="Пояснення слова" hidden><div id="termBody"></div></div>
 <input type="file" id="fileInput" accept=".json" hidden>
 <div id="ctx" hidden role="menu"></div>
@@ -3610,6 +3630,158 @@ function isoZoomAt(base,cur,z,px,py){
  var fx=(px-f[0])/f[2],fy=(py-f[1])/f[3];
  return isoFrame(base,z,px-fx*n[2]+n[2]/2,py-fy*n[3]+n[3]/2);
 }
+/* ---- Пошук функцій і підказок: прощає закінчення, опечатки й схожі слова (без екрана, покрито тестами) ---- */
+/* Слова пишуться по-різному (збирання, збірка, складання), тому шукаємо трьома способами:
+   1) початок слова й інші форми («збир» → «збирання», «двері» → «дверцята»);
+   2) опечатки (одна-дві літери);
+   3) групи схожих слів SQ_SYN («збирання» = «складання» = «монтаж»). */
+var SQ_SYN=[
+ ["збирання","збірка","зборка","складання","монтаж","скласти","зібрати","збирати","складати"],
+ ["крайка","кромка","кант","торець","обклеїти"],
+ ["розкрій","порізка","розпил","розпиляти","нарізка","різати","карта розкрою"],
+ ["присадки","свердління","свердлити","отвори","просвердлити","розмітка отворів"],
+ ["кошторис","ціна","ціни","вартість","гроші","скільки коштує","собівартість","розрахунок вартості"],
+ ["лист","плита","дсп","аркуш","ламінат","лдсп","стільниця"],
+ ["фурнітура","кріплення","метизи","конфірмат","шурупи","євро гвинт","гвинти"],
+ ["петля","петлі","завіса","чашка петлі"],
+ ["шухляда","шухляди","ящик","ящики","висувна"],
+ ["двері","дверцята","фасад","фасади","дверка"],
+ ["полиця","поличка","полиці"],
+ ["штанга","вішалка","труба","одяг","плечики"],
+ ["друк","друкувати","принтер","роздрукувати","pdf","папір"],
+ ["файл","зберегти","збереження","експорт","завантажити","json","імпорт","відкрити з файлу"],
+ ["копія","дублювати","клонувати","скопіювати","дубль"],
+ ["скасувати","відмінити","назад","повернути","undo","відкотити"],
+ ["відгук","помилка","баг","скарга","побажання","написати нам"],
+ ["навчання","урок","уроки","вчитися","підручник","приклад","як користуватись"],
+ ["шаблон","заготовка","збережений виріб","мої шаблони"],
+ ["наліпки","етикетки","стікери","маркування","номери деталей","наклейки"],
+ ["3d","об'ємний","об'єм","ізометрія","обертати","крутити"],
+ ["замовник","клієнт","покупець","показати клієнту","пропозиція"],
+ ["розмір","розміри","заміри","габарити","ширина","висота","глибина","ніша"],
+ ["купе","розсувні","розсувні двері","рейки"],
+ ["перегородка","перегородки","стійка","секція","секції"],
+ ["ніжки","цоколь","опора","плінтус","низ"],
+ ["антресоль","верхня шафа","надставка"],
+ ["напрямні","рейка шухляди","телескопічні","роликові"],
+ ["задня стінка","хдф","фанера","тильна"],
+ ["словничок","словник","що це таке","пояснення слова","терміни"],
+ ["новини","що нового","оновлення","версія","зміни"],
+ ["залишки","обрізки","відходи","остачі"],
+ ["поділитися","надіслати","відправити","месенджер","телеграм","вайбер"],
+ ["перевірка","зауваження","попередження","помилки розрахунку","прогин"],
+ ["вільний поділ","довільний","вільна розкладка"],
+ ["прибрати","видалити","стерти","забрати"],
+ ["замовлення","проєкт","проект","квартира","кімната"]
+];
+var sqSynCache=null;
+
+/* нижній регістр, одна абетка: і/и, ї/и, є/е, ґ/г, ы/и, э/е, апострофи прибрано */
+function sqNorm(s){
+ return String(s==null?"":s).toLowerCase()
+  .replace(/[’ʼ'`´]/g,"")
+  .replace(/ґ/g,"г").replace(/ї/g,"и").replace(/і/g,"и").replace(/є/g,"е").replace(/ы/g,"и").replace(/э/g,"е").replace(/ё/g,"е").replace(/ъ/g,"")
+  .replace(/[^a-zа-я0-9]+/g," ").replace(/^ | $/g,"");
+}
+/* службові слова запиту: «як зробити», «де знайти» */
+var SQ_STOP={"як":1,"де":1,"що":1,"це":1,"на":1,"до":1,"та":1,"по":1,"для":1,"мени":1,"хочу":1,"можна":1,"треба":1,"потрибно":1,"потрибна":1,"потрибен":1,"зробити":1,"знайти":1,"показати":1,"цей":1,"ця":1,"чи":1,"вид":1,"при":1,"над":1,"пид":1,"або":1,"яка":1,"який":1,"якщо":1,"мое":1,"мои":1,"шафа":1,"шафи":1,"шафу":1,"шафою":1,"вириб":1,"виробу":1,"виробы":1,"мебли":1,"програма":1,"програми":1,"кнопка":1,"кнопку":1};
+function sqWords(s,dropStop){
+ var w=sqNorm(s).split(" ").filter(function(x){return x.length>=2||/^[0-9]$/.test(x);});
+ if(!dropStop)return w;
+ var k=w.filter(function(x){return !SQ_STOP[x];});
+ return k.length?k:w;
+}
+/* відстань правок між словами; після ліміту перестає рахувати */
+function sqDist(a,b,lim){
+ var la=a.length,lb=b.length,i,j;
+ if(Math.abs(la-lb)>lim)return lim+1;
+ var prev=[],cur;
+ for(j=0;j<=lb;j++)prev.push(j);
+ for(i=1;i<=la;i++){
+  cur=[i];var best=i;
+  for(j=1;j<=lb;j++){
+   var v=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a.charAt(i-1)===b.charAt(j-1)?0:1));
+   cur.push(v);if(v<best)best=v;
+  }
+  if(best>lim)return lim+1;
+  prev=cur;
+ }
+ return prev[lb];
+}
+/* наскільки слово запиту q схоже на слово w: 0 — ні, 1 — те саме */
+function sqCmp(q,w){
+ if(q===w)return 1;
+ var ql=q.length,wl=w.length;
+ if(ql>=2&&wl>ql&&w.indexOf(q)===0)return 0.9;
+ var cp=0;
+ while(cp<ql&&cp<wl&&q.charAt(cp)===w.charAt(cp))cp++;
+ if(cp>=4&&cp>=Math.min(ql,wl)-2)return 0.8;
+ /* короткі слова, що різняться останньою літерою: ціна/ціни, шафа/шафи */
+ if(cp>=3&&ql>=4&&wl>=4&&Math.abs(ql-wl)<=1&&cp>=Math.min(ql,wl)-1)return 0.75;
+ if(ql>=4&&wl>=4){var lim=ql>=8?2:1;if(sqDist(q,w,lim)<=lim)return 0.6;}
+ return 0;
+}
+/* групи схожих слів у нормальному вигляді: кожна фраза розбита на слова */
+function sqGroups(){
+ if(!sqSynCache)/* лише окремі слова: з фраз у групі окремі слова («збережений виріб») дали б випадкові збіги */
+ sqSynCache=SQ_SYN.map(function(g){return g.map(function(p){return sqWords(p,false);}).filter(function(p){return p.length===1;});});
+ return sqSynCache;
+}
+/* слова запиту й схожі на них: [{w, k}], k — наскільки їм вірити */
+function sqExpand(q){
+ var out=[{w:q,k:1}],seen={};seen[q]=1;
+ sqGroups().forEach(function(g){
+  var hit=false;
+  g.forEach(function(p){
+   /* фраза з одного слова збігається зі словом запиту; з кількох: слово запиту є в ній самому, але лише повним збігом */
+   p.forEach(function(w){if(!hit&&sqCmp(q,w)>=(p.length===1?0.8:1))hit=true;});
+  });
+  if(!hit)return;
+  g.forEach(function(p){p.forEach(function(w){if(!seen[w]){seen[w]=1;out.push({w:w,k:0.5});}});});
+ });
+ return out;
+}
+/* готує запис до пошуку: name — назва, words — схожі слова, text — опис */
+function sqPrepare(e){
+ e._n=sqWords(e.name,false);e._k=sqWords(e.words||"",false);e._t=sqWords(e.text||"",false);
+ e._nn=sqNorm(e.name);
+ return e;
+}
+function sqField(alts,list){
+ var best=0;
+ for(var a=0;a<alts.length;a++)for(var i=0;i<list.length;i++){
+  var c=sqCmp(alts[a].w,list[i])*alts[a].k;if(c>best)best=c;
+ }
+ return best;
+}
+/* оцінка запису для слів запиту: масив балів по словах (0 — слово не знайшлось) */
+function sqScore(e,tokens){
+ var parts=tokens.map(function(alts){
+  var n=sqField(alts,e._n)*6,k=sqField(alts,e._k)*5,t=sqField(alts,e._t)*1.5;
+  return Math.max(n,k,t);
+ });
+ return parts;
+}
+/* знайти записи. Усі слова запиту є — «точно»; інакше хоч одне — «схоже» */
+function sqSearch(entries,query){
+ var words=sqWords(query,true).slice(0,6);
+ if(!words.length)return {hits:[],exact:true,words:[]};
+ var tokens=words.map(sqExpand),whole=words.join(" "),rows=[];
+ entries.forEach(function(e,i){
+  var parts=sqScore(e,tokens),got=parts.filter(function(p){return p>0;}).length;
+  if(!got)return;
+  var s=parts.reduce(function(a,b){return a+b;},0);
+  if(e._nn.indexOf(whole)>=0)s+=4;
+  if(e._nn.indexOf(words[0])===0)s+=1;
+  /* перевага функцій діє, лише коли збіг у назві чи схожих словах, а не десь у тексті */
+  s+=e.bonus>0?(s>=3?e.bonus:0):(e.bonus||0);
+  rows.push({e:e,s:s,got:got,i:i});
+ });
+ var all=rows.filter(function(r){return r.got===words.length;}),exact=all.length>0;
+ if(!exact)all=rows;
+ all.sort(function(a,b){return b.got-a.got||b.s-a.s||a.i-b.i;});
+ return {hits:all.map(function(r){return r.e;}),exact:exact,words:words};
+}
 /* ---- Екран листів і перетягування деталей ---- */
 var Lay={},layFor=null;
 function freshLayout(){Lay={};for(var i=0;i<M.groups.length;i++)Lay[M.groups[i].id]=layoutGroup(P,M.groups[i]);}
@@ -6282,6 +6454,7 @@ var HELP={
  cost:["Кошторис",["Впишіть свої ціни: вони спільні для всіх виробів і замовлень.","Робота й доставка зберігаються в цьому виробі й додаються в кошторис замовлення."]],
  sum:["Площа й залишки",["Скільки квадратних метрів у деталях і що лишиться з листів.","Натисніть на матеріал, щоб побачити розміри залишків."]],
  sheets:["Листи",["Деталі розкладаються самі, окремо за матеріалом і товщиною.","Деталь можна перетягнути на інший лист (на телефоні спершу затисніть), а дотиком повернути.","«Розкласти заново» повертає автоматичний розкрій."]],
+ find:["Пошук «Знайти»",["Кнопка з лупою вгорі (поруч із «?») або клавіша «/» чи Ctrl+K. Вписуйте слово як зручно: «збирання», «складання», «друк», «ціна», «крайка». Закінчення, дрібні помилки й схожі слова не страшні: «зборка» знайде «Інструкцію збирання».","Знаходить функції (з кнопкою «Відкрити», вона веде одразу туди, а під назвою написано шлях, де це лежить), підказки з «?», слова зі словничка, уроки, ваші замовлення й вироби.","Функції виробу (збирання, наліпки, присадки, кошторис) відкриваються, коли відкрито виріб; без нього пошук підкаже, де це лежить. Enter відкриває перший результат, Esc закриває.","Не знайшлося потрібного? Внизу є кнопка «Написати нам, чого не вистачає»."]],
  orders:["Замовлення",["Кнопка «Навчання»: короткі уроки із завданнями на пробних виробах; ваші замовлення не чіпаються.","Слова, підкреслені пунктиром, мають пояснення: торкніться слова. Усі слова з пошуком: кнопка «Словничок» унизу цієї підказки.","Замовлення: кілька виробів разом, наприклад меблі на всю квартиру.","Кнопка «Навчитися за 3 хвилини»: пробна шафа й п'ять завдань унизу екрана. Пробна шафа не зберігається.","Нове замовлення одразу просить назву; виріб відкривається натиском на картку.","«＋ Додати виріб» питає тип; далі тип не міняється.","«Разом по замовленню»: усі деталі, фурнітура, кошторис і спільні листи.","«⋯» біля замовлення: назва, копія, файл, видалення. «⋯» біля виробу: те саме для виробу.","Коли замовлень і виробів багато, угорі з’являється «Пошук за назвою»: шукає замовлення, виріб і кімнату. Щоб знову бачити все, очистіть поле."]],
  ask:["Новий виріб",["Тут лише головне: розміри, секції, наповнення й двері. Усе вже заповнене.","Галочка «Шафа стоїть у ніші»: тоді вписуєте розміри ніші. «Порожня: поділю сам на кресленні» дає шафу без начинки для вільного поділу.","Торкніться секції на кресленні, щоб налаштувати саме її.","Галочка «Задня стінка з ХДФ» вмикає задню стінку одразу. Двері в шафи з дверима та купе є самі; на щойно створеному виробі вони показані, а коли додаєте полицю чи штангу, ховаються.","«Створити» відкриває виріб із цими налаштуваннями, «Пропустити» — готовий приклад. Далі все редагується."]],
  types:["Які бувають вироби",["«Мої шаблони» (з'являються, коли ви зберегли виріб через «⋯» → «Зберегти як шаблон»): натисніть, і виріб додасться в замовлення таким, яким ви його зберегли; далі міняйте під нове замовлення. Хрестик поруч прибирає шаблон. Шафа-купе: розсувні двері. Шафа з дверима: двері на петлях.","Відкрита шафа: штанги й полиці без дверей. Стелаж: самі полиці. У обох двері можна ввімкнути пізніше в кроці «Двері».","Комод: низький, із шухлядами й накладними фасадами.","Тумба: низька, з двома дверцятами, на ніжках. Антресоль: окрема шафка під стелею.","«Або готовий»: пенал, шафа для книг, тумба під ТВ (посередині відкрита ніша), приліжкова тумба з двома шухлядами, взуттєва тумба, дитяча шафа; навісні: тумба із шухлядою, полиця на комірки, шафка у ванну. Це ті самі вироби з уже підібраними розмірами й наповненням.","Одразу з’явиться готовий приклад, переробляйте під себе. Тип потім не міняється: потрібен інший, додайте новий виріб."]],
@@ -6432,6 +6605,11 @@ document.addEventListener("keydown",function(ev){
 });
 /* ---- Версія й «Що нового». Після кожного оновлення: новий номер і запис ПЕРШИМ у списку ---- */
 var CHANGES=[
+ ["2.30","15.12.2026",[
+  "Нове: пошук «Знайти» (лупа вгорі поруч із «?», на комп'ютері ще клавіша «/» чи Ctrl+K). Пишіть як зручно: «збирання», «складання», «ціна», «друк». Шукає за схожими словами, з будь-якими закінченнями й дрібними помилками, а кнопка «Відкрити» веде одразу до потрібного місця.",
+  "У пошуку є функції (де лежить «Інструкція збирання», «Наліпки», «Присадки» і решта; під назвою шлях), підказки з «?», слова зі словничка, уроки та ваші замовлення й вироби.",
+  "Не знайшлося потрібного: у пошуку внизу кнопка «Написати нам, чого не вистачає».",
+ ]],
  ["2.29","15.12.2026",[
   "Нове: шухляди разом із дверима в одному виробі. У кроці «Двері» при двох і більше ярусах нижній ярус можна зробити шухлядами («Шухляд замість дверей»): накладні фасади на всю ширину секції, зверху двері. Фасади ділять висоту ярусу порівну, коробки й напрямні рахуються самі. Є готові набори «Шафа з шухлядами внизу» і «Тумба: двері й шухляди». Поки лише нижній ярус; у вільному поділі шухляди ставте в клітинки.",
   "У фурнітурі «Шуруп для задньої стінки» тепер «Кріплення задньої стінки (скоба, цвях або шуруп)»: у цехах ХДФ частіше прибивають скобами чи цвяхами. Кількість та сама.",
@@ -7276,7 +7454,7 @@ var LESSONS=[
    p.size={W:900,H:2200};
    V.fresh=false;V.open=learnStep("Розміри");V.adding=null;
    openProject(p);
-  },end:"Нижче на сторінці ще кошторис, фурнітура й листи для порізки. Підказки є під кожним «?».",tasks:[
+  },end:"Нижче на сторінці ще кошторис, фурнітура й листи для порізки. Підказки є під кожним «?». А якщо не знаходите потрібну кнопку, натисніть лупу вгорі («Знайти») і впишіть слово: «збирання», «друк», «ціна».",tasks:[
   {t:"Зробіть шафу шириною 1200 мм: впишіть це в поле «Ширина» (воно обведене жовтим).",at:'[data-k="size.W"]',
    ok:function(){return P.size.W===1200;}},
   {t:"Додайте полицю: натисніть жовтий «＋» на кресленні, виберіть «Полиця», а потім торкніться місця в шафі.",at:"#bAdd",
@@ -7441,6 +7619,183 @@ function learnShow(){
  }
  learnMark(!(q&&q.stay));
 }
+/* ---- Пошук «Знайти»: функції, підказки, слова, уроки, ваші замовлення й вироби ---- */
+/* Рушій (схожі слова, закінчення, опечатки) у core/search.js. Тут каталог функцій і вікно.
+   go: що зробить кнопка «Відкрити». need:"project" — лише коли відкрито виріб. */
+var SX_KIND={f:"Функція",h:"Підказка",g:"Слово",l:"Урок",p:"Ваш виріб",o:"Замовлення"};
+var SX_FEATURES=[
+ /* на головному екрані */
+ {name:"Нове замовлення",where:"Мої замовлення → ＋ Нове замовлення",words:"створити додати замовлення квартира проєкт новий виріб",text:"Замовлення тримає разом усі вироби для квартири чи клієнта.",go:{home:1,fn:"new"}},
+ {name:"Відкрити з файлу",where:"Мої замовлення → Відкрити з файлу",words:"імпорт завантажити файл json перенести з іншого пристрою",text:"Повертає виріб або замовлення, збережені «У файл».",go:{home:1,fn:"import"}},
+ {name:"Навчання",where:"Мої замовлення → Навчання",words:"уроки вчитися приклад як користуватись початок",text:"П'ять коротких уроків із завданнями.",go:{home:1,fn:"learn"}},
+ {name:"Поділитися застосунком",where:"Мої замовлення → Поділитися застосунком",words:"посилання надіслати колезі месенджер",text:"Посилання на цей застосунок для колеги.",go:{home:1,fn:"share"}},
+ {name:"Словничок",where:"«?» → Словничок",words:"словник терміни слова що це таке пояснення конфірмат цоколь",text:"Пояснення складних слів.",go:{fn:"gloss"}},
+ {name:"Написати відгук або про помилку",where:"Кнопка «Відгук / помилка» внизу сторінки",words:"відгук помилка баг побажання скарга написати нам не вистачає",text:"Напишіть, чого не вистачає чи що не так.",go:{fn:"report"}},
+ {name:"Що нового",where:"Мої замовлення → «Що нового»",words:"новини оновлення версія зміни",text:"Що додали в останніх версіях.",go:{help:"news"}},
+ {name:"Уся інструкція",where:"«?» вгорі",words:"допомога підказки довідка як користуватись",text:"Усі підказки застосунку в одному списку.",go:{help:"all"}},
+ {name:"Мої шаблони",where:"Мої замовлення → додати виріб → рядок «Мої шаблони»",words:"заготовка збережений виріб свій шаблон",text:"Збережені вироби, які можна додавати знову.",go:null},
+ {name:"Пошук замовлень і виробів",where:"Мої замовлення → поле «Пошук за назвою» (з'являється, коли виробів багато)",words:"знайти замовлення виріб кімната",text:"Шукає за назвою замовлення, виробу чи кімнати.",go:null},
+ {name:"Разом по замовленню",where:"Мої замовлення → «Разом по замовленню» біля замовлення",words:"усі деталі фурнітура кошторис листи друк excel",text:"Деталі, фурнітура, кошторис і листи всіх виробів замовлення разом.",go:null},
+ {name:"Копія, файл і видалення замовлення",where:"Мої замовлення → «⋯» біля замовлення чи виробу",words:"дублювати перейменувати видалити експорт поділитися",text:"Копія, «У файл», перейменування й видалення з підтвердженням.",go:null},
+ {name:"Типи виробів і готові набори",where:"Мої замовлення → додати виріб → тип; «Або готовий»",words:"шафа купе комод стелаж тумба антресоль пенал взуття дитяча приліжкова телевізор книги ванна",text:"Шафа-купе, шафа з дверима, комод, відкрита шафа, стелаж, тумба, антресоль і готові набори.",go:null},
+ /* вкладки виробу */
+ {name:"Вкладка «Виріб»",where:"У виробі → вкладка «Виріб»",words:"кроки креслення головна",text:"Кроки налаштування й креслення.",need:"project",go:{tab:"make"}},
+ {name:"Вкладка «Деталі»",where:"У виробі → вкладка «Деталі»",words:"список деталей крайка залишки листи розкрій",text:"Список деталей, площа, залишки й листи.",need:"project",go:{tab:"parts"}},
+ {name:"Присадки",where:"У виробі → вкладка «Присадки»",words:"свердління отвори розмітка конфірмати чашки петель планка полицетримачі координати свердлити таблиця отворів",text:"Креслення отворів кожної деталі з координатами.",need:"project",go:{tab:"drill"}},
+ {name:"Гроші: фурнітура й кошторис",where:"У виробі → вкладка «Гроші»",words:"гроші кошторис фурнітура",text:"Фурнітура, кошторис і аркуш для замовника.",need:"project",go:{tab:"money"}},
+ /* кроки */
+ {name:"Розміри виробу",where:"Виріб → крок «Розміри»",words:"ширина висота глибина заміри габарити ніша мм",text:"Ширина, висота, глибина, ніша, кількість корпусів.",need:"project",go:{step:"Розміри"}},
+ {name:"Матеріал: ДСП, задня стінка",where:"Виріб → крок «Матеріал»",words:"плита товщина дсп хдф фанера колір крайка лист задня стінка кріплення скоби",text:"Товщина ДСП, задня стінка, розмір листа й пропил.",need:"project",go:{step:"Матеріал"}},
+ {name:"Низ: ніжки, цоколь, на стіні",where:"Виріб → крок «На чому стоїть»",words:"ніжки цоколь опора висить на стіні навісна плінтус низ",text:"На чому стоїть виріб або чи висить на стіні.",need:"project",go:{step:"На чому стоїть"}},
+ {name:"Двері: петлі, купе, шухляди під дверима",where:"Виріб → крок «Двері»",words:"розпашні петлі купе рейки ярус фасад дверцята відчиняти шухляди внизу",text:"Двері на петлях або купе, яруси, шухляди внизу.",need:"project",go:{step:"Двері"}},
+ {name:"Наповнення: полиці, штанги, шухляди",where:"Виріб → крок «Наповнення»",words:"полиця поличка штанга вішалка шухляда перегородка секція вільний поділ додати",text:"Полиці, штанги, шухляди й секції.",need:"project",go:{step:"Наповнення"}},
+ {name:"Перевірка й зауваження",where:"Виріб → крок «Перевірка»",words:"зауваження попередження помилки прогин жорсткість порада виправити",text:"Що не так у розрахунку й кнопки «виправити».",need:"project",go:{tab:"check"}},
+ /* креслення */
+ {name:"Креслення виробу",where:"Виріб → панель «Креслення»",words:"малюнок вигляд спереду розміри зум",text:"Креслення спереду: перетягування, розміри, зум.",need:"project",go:{tab:"make",scroll:"pDraw"}},
+ {name:"3D вигляд",where:"Виріб → над кресленням «Креслення / 3D»",words:"об'ємний ізометрія обертати крутити глянути",text:"Крутиться пальцем чи мишею.",need:"project",go:{tab:"make",click:"tab3d"}},
+ {name:"Відчинити двері й висунути шухляди на 3D",where:"Виріб → 3D → кнопки внизу креслення",words:"відчинити двері висунути шухляди фурнітура на 3d",text:"На 3D можна відчинити двері, висунути шухляди й показати фурнітуру.",need:"project",go:{tab:"make",click:"tab3d"}},
+ {name:"Вид збоку (розріз)",where:"Виріб → «⋯» на кресленні → Вид збоку",words:"розріз бік збоку глибина",text:"Розріз по секціях.",need:"project",go:{tab:"make",click:"bSide"}},
+ {name:"Додати полицю, штангу чи шухляду",where:"Виріб → «＋» на кресленні",words:"додати полиця штанга шухляда перетягнути",text:"Торкніться «＋», далі місця в шафі.",need:"project",go:{tab:"make",click:"bAdd"}},
+ {name:"Креслення на весь екран",where:"Виріб → кнопка з чотирма кутиками на кресленні",words:"повний екран збільшити розгорнути",text:"Вийти: «✕», «Назад» або Esc.",need:"project",go:{tab:"make",click:"bFull"}},
+ {name:"Приховати деталь, підсвітити, змінити",where:"Виріб → торкнутися деталі на кресленні",words:"меню деталі прибрати розмір ручний крайка перегородка видалити підсвітити",text:"Дії з деталлю з'являються внизу екрана.",need:"project",go:{tab:"make",scroll:"pDraw"}},
+ /* під кресленнями */
+ {name:"Інструкція збирання",where:"Виріб → «⋯» на кресленні → Інструкція збирання",words:"збирання збірка складання монтаж порядок кроки конфірмати як збирати друк цех",text:"Кроки збирання з картинками 3D і скільки фурнітури на кожен крок.",need:"project",go:{fn:"asm"}},
+ {name:"Наліпки на деталі",where:"Виріб → «⋯» на кресленні → Наліпки на деталі",words:"етикетки стікери маркування номери деталей друк наклейки",text:"Аркуш для друку: по одній наліпці на кожну деталь з плити.",need:"project",go:{fn:"labels"}},
+ {name:"Аркуш для замовника",where:"Виріб → «⋯» на кресленні, або вкладка «Гроші»",words:"клієнт замовник показати картинка підпис умови друк pdf пропозиція",text:"Картинка виробу, розміри, ваша ціна, умови й підписи.",need:"project",go:{fn:"client"}},
+ {name:"Зберегти як шаблон",where:"Виріб → «⋯» на кресленні → Зберегти як шаблон",words:"заготовка свій виріб запам'ятати",text:"Виріб потім додається з рядка «Мої шаблони».",need:"project",go:{fn:"tpl"}},
+ {name:"Список деталей",where:"Деталі → «Список деталей»",words:"деталі номери розмір крайка друк excel поділитися зроблено свої деталі",text:"Назви, розміри, крайка. Друк, файл для Excel, «Поділитися».",need:"project",go:{tab:"parts",scroll:"pParts"}},
+ {name:"Крайка деталі",where:"Деталі → «Список деталей» → натиснути деталь → крайка",words:"кромка кант торець обклеїти сторони клеїти",text:"Яку сторону кожної деталі клеїти крайкою.",need:"project",go:{tab:"parts",scroll:"pParts"}},
+ {name:"Листи й розкрій",where:"Деталі → «Листи»",words:"порізка розпил карта розкрою плита дсп аркуш розкласти лінійки пилення",text:"Автоматичний розкрій на листи з залишками.",need:"project",go:{tab:"parts",scroll:"pSheets"}},
+ {name:"Площа й залишки",where:"Деталі → «Площа й залишки»",words:"квадратні метри обрізки відходи остачі матеріал",text:"Скільки плити піде і що лишиться.",need:"project",go:{tab:"parts",scroll:"pSum"}},
+ {name:"Фурнітура",where:"Гроші → «Фурнітура»",words:"конфірмати петлі ніжки напрямні ручки шурупи метизи кріплення скільки",text:"Скільки яких деталей фурнітури потрібно.",need:"project",go:{tab:"money",scroll:"pHw"}},
+ {name:"Кошторис і ціни",where:"Гроші → «Кошторис»",words:"вартість ціна гроші робота доставка собівартість скільки коштує",text:"Свої ціни (спільні для всіх виробів), робота й доставка.",need:"project",go:{tab:"money",scroll:"pCost"}},
+ /* шапка виробу */
+ {name:"Скасувати крок",where:"Виріб → «↶ Скасувати» вгорі (або Ctrl+Z)",words:"відмінити назад повернути undo відкотити",text:"Повертає попередню зміну.",need:"project",go:{fn:"undo"}},
+ {name:"Перейменувати виріб",where:"Виріб → натиснути на назву або ✎",words:"назва змінити назву",text:"Назва виробу вгорі сторінки.",need:"project",go:{fn:"rename"}},
+ {name:"Копія, файл і «Поділитися» для виробу",where:"Виріб → «⋯» угорі (поруч із «?»)",words:"дублювати експорт зберегти надіслати месенджер телеграм вайбер",text:"Друга копія виробу, файл і надсилання.",need:"project",go:{open:"headMore"}}
+];
+var sxStatic=null,sxShown=[],sxQuery="";
+
+function sxPlain(s){return String(s).replace(/<[^>]*>/g,"").replace(/\s+/g," ").trim();}
+function sxSnip(s,n){s=sxPlain(s);return s.length>n?s.slice(0,n).replace(/\s+\S*$/,"")+"…":s;}
+/* усе, що не змінюється: функції, підказки, слова, уроки */
+function sxBuildStatic(){
+ var all=[];
+ SX_FEATURES.forEach(function(x){all.push(sqPrepare({k:"f",name:x.name,where:x.where,words:x.words,text:x.text,need:x.need,go:x.go,bonus:4}));});
+ Object.keys(HELP).forEach(function(id){
+  var h=HELP[id];if(!h[1].length)return;
+  /* кожен пункт підказки окремо, щоб показати саме той, де збіг; відкривається весь розділ */
+  h[1].forEach(function(b){all.push(sqPrepare({k:"h",name:h[0],where:"«?» → "+h[0],words:"",text:sxPlain(b),go:{help:id},bonus:0}));});
+ });
+ glossAll().forEach(function(x){all.push(sqPrepare({k:"g",name:x.w,where:"Словничок → "+x.w,words:"",text:x.t,go:{term:x.id},bonus:-0.5}));});
+ LESSONS.forEach(function(l,i){all.push(sqPrepare({k:"l",name:"Урок "+(i+1)+": "+l.name,where:"Мої замовлення → Навчання → урок "+(i+1),words:"навчання урок вчитися приклад",text:"",go:{lesson:i+1},bonus:0}));});
+ return all;
+}
+/* те, що зберігає користувач: замовлення й вироби (змінюється, тому щоразу заново) */
+function sxBuildMine(){
+ var out=[];
+ try{store.orders().forEach(function(o){
+  out.push(sqPrepare({k:"o",name:o.name,where:"Мої замовлення → "+o.name,words:"замовлення",text:"",go:{order:o.id},bonus:1}));
+  o.items.forEach(function(it){var p=store.get(it.id);
+   out.push(sqPrepare({k:"p",name:it.name,where:"Мої замовлення → "+o.name+" → "+it.name,words:p&&p.room?p.room:"",text:"",go:{proj:it.id},bonus:1.5}));});
+ });}catch(e){}
+ return out;
+}
+function sxAvail(e){
+ if(!e.go)return "info";
+ if(e.need==="project"&&(!P||$("screenProject").hidden))return "project";
+ return "ok";
+}
+function sxRow(e,i){
+ var av=sxAvail(e),kind='<span class="sxkind">'+SX_KIND[e.k]+'</span>',
+  body='<b>'+esc(e.name)+'</b> '+kind+'<span class="sxwhere">'+esc(e.where)+'</span>'+(e.text?'<span class="sxtext">'+esc(sxSnip(e.text,130))+'</span>':"");
+ if(av==="ok")return '<button type="button" class="sxit" data-a="sxGo" data-id="'+i+'">'+body+'<span class="sxopen">Відкрити ›</span></button>';
+ return '<div class="sxit '+(av==="project"?"off":"info")+'">'+body+'<span class="sxopen">'+(av==="project"?"Спершу відкрийте виріб":"Ця дія не має окремої кнопки, шлях вказано вище")+'</span></div>';
+}
+function sxChips(){
+ return '<p class="small">Спробуйте:</p><div class="row sxchips">'+["збирання","друк","ціна","крайка","присадки","розкрій","3D","шаблон","двері","файл"].map(function(w){return '<button type="button" data-a="sxQ" data-id="'+esc(w)+'">'+esc(w)+'</button>';}).join("")+'</div>';
+}
+function sxResult(q){
+ sxQuery=q;
+ var box=$("sxList");if(!box)return;
+ if(!sqWords(q,true).length){sxShown=[];box.innerHTML='<p class="small">Пишіть як зручно: «збирання», «складання», «як друкувати», «ціна». Закінчення й дрібні помилки не страшні.</p>'+sxChips();return;}
+ var all=sxStatic.concat(sxBuildMine()),res=sqSearch(all,q),seen={},fn={},h="",hits;
+ res.hits.forEach(function(e){if(e.k==="f")fn[e._nn]=1;});
+ hits=res.hits.filter(function(e){
+  if(e.k!=="h")return true;
+  /* розділ підказки показуємо раз (пунктом з найкращим збігом) і не показуємо, коли така сама функція вже є */
+  if(seen[e.go.help]||fn[e._nn])return false;seen[e.go.help]=1;return true;});
+ /* щоб список не розповзався: кожного виду лише кілька найкращих */
+ var cap={f:6,o:3,p:4,l:2,h:3,g:3},cnt={};
+ hits=hits.filter(function(e){cnt[e.k]=(cnt[e.k]||0)+1;return cnt[e.k]<=cap[e.k];}).slice(0,10);
+ sxShown=hits;
+ if(!hits.length){
+  box.innerHTML='<p><b>Нічого не знайшлося.</b> Спробуйте інше слово: «збирання», «друк», «крайка».</p>'+sxChips()+'<div class="row hrow"><button type="button" data-a="sxGo" data-id="-1">Написати нам, чого не вистачає</button></div>';
+  return;
+ }
+ if(!res.exact)h+='<p class="small">Точного збігу немає. Може, це:</p>';
+ hits.forEach(function(e,i){h+=sxRow(e,i);});
+ box.innerHTML=h;
+}
+function findOpen(q){
+ if(!sxStatic)sxStatic=sxBuildStatic();
+ var box=$("sx");
+ $("sxBody").innerHTML='<div class="sxhead"><input type="search" id="sxInput" placeholder="Що шукаєте? Наприклад: збирання" aria-label="Пошук" autocomplete="off" value="'+esc(q||"")+'"><button type="button" class="primary" data-a="sxClose">Закрити</button></div><div id="sxNote" class="warn" role="status" hidden></div><div id="sxList"></div>';
+ box.hidden=false;
+ sxResult(q||"");
+ var i=$("sxInput");if(i&&i.focus)i.focus();
+}
+function findClose(){var b=$("sx");if(b)b.hidden=true;}
+function sxNote(t){var n=$("sxNote");if(!n)return;n.textContent=t||"";n.hidden=!t;}
+/* дії кнопки «Відкрити» */
+function sxFn(n){
+ if(n==="new")newOrder();
+ else if(n==="import"){if(V.learn){banner("Під час навчання файл не відкривається: спершу натисніть «Вийти».");return;}$("fileInput").click();}
+ else if(n==="learn")learnMenu();
+ else if(n==="share")shareApp();
+ else if(n==="gloss")glossList();
+ else if(n==="report")reportOpen(true);
+ else if(n==="asm")openAsm();
+ else if(n==="labels")openLabels();
+ else if(n==="client")openClient();
+ else if(n==="tpl")tplSave();
+ else if(n==="undo")undo();
+ else if(n==="rename")titleEdit(true);
+}
+function sxRun(g){
+ if(g.home&&$("screenProjects").hidden)leave();
+ if(g.tab){if(g.tab==="check")tabGo("check");else setTab(g.tab);}
+ if(g.step){
+  for(var i=0;i<STEPS.length;i++)if(STEPS[i].name===g.step){setTab("make");if(V.open!==i)openStep(i);var s=$("steps");if(s&&s.scrollIntoView)s.scrollIntoView({block:"start"});break;}
+ }
+ if(g.scroll){var el=$(g.scroll);if(el&&el.scrollIntoView)el.scrollIntoView({block:"start"});}
+ if(g.click){var c=$(g.click);if(c&&c.click)c.click();}
+ if(g.open){var d=$(g.open);if(d)d.open=true;}
+ if(g.fn)sxFn(g.fn);
+ if(g.help!==undefined)helpOpen(g.help);
+ if(g.term)glossShow(g.term);
+ if(g.lesson)learnStart(g.lesson);
+ if(g.order)openOrder(g.order);
+ if(g.proj){var p=store.get(g.proj);if(p){V.fresh=false;V.open=-1;openProject(p);}}
+}
+/* i: номер у списку результатів; -1 — «Написати нам» */
+function findGo(i){
+ var g=i<0?{fn:"report"}:sxShown[i]&&sxShown[i].go;
+ if(!g)return;
+ if(i>=0&&sxAvail(sxShown[i])!=="ok"){sxNote("Це відкривається у виробі. Відкрийте виріб і знайдіть ще раз.");return;}
+ findClose();sxRun(g);
+}
+document.addEventListener("input",function(ev){if(ev.target&&ev.target.id==="sxInput")sxResult(ev.target.value);});
+document.addEventListener("keydown",function(ev){
+ var open=$("sx")&&$("sx").hidden===false,e=ev.target,typing=e&&/^(input|textarea|select)$/i.test(e.tagName||"");
+ if(open&&ev.key==="Escape"){findClose();return;}
+ if(open&&ev.key==="Enter"&&e&&e.id==="sxInput"){
+  for(var i=0;i<sxShown.length;i++)if(sxAvail(sxShown[i])==="ok"){ev.preventDefault();findGo(i);return;}
+  return;
+ }
+ /* «/» чи Ctrl+K відкривають пошук, коли нічого не набирають */
+ if(!open&&!ev.altKey&&!ev.metaKey&&((ev.key==="/"&&!ev.ctrlKey&&!typing)||((ev.ctrlKey)&&(ev.key==="k"||ev.key==="K")))){ev.preventDefault();findOpen("");}
+});
 /* ---- Стан програми й події ---- */
 var P=null,R=null,M=null,S=null,store=null;
 var V={faces:{},big:null,iso:"left",yaw:-0.55,pitch:0.2,three:false,pull:false,openDoors:false,hw:hwSaved(),open:0,showDoors:false,showHoles:true,sideSec:0,expanded:null,confirmDel:null,fresh:false,adding:null,drill:false,hole:null,noDims:false,kinds:{},tables:{},part:null,addAt:null,undo:[],last:null,lastKey:null};
@@ -7471,6 +7826,7 @@ function undo(){
  if(!V.learn)store.save(P);
  undoButton();update();
 }
+function tplSave(){closeMenu();banner(store.saveTemplate(P)?"Шаблон «"+P.name+"» збережено. Він у рядку «Мої шаблони», коли додаєте виріб.":"Шаблон не збережено: у браузері немає місця.");}
 function showScreen(name){$("screenOrder").hidden=name!=="order";$("screenProjects").hidden=name!=="projects";$("screenProject").hidden=name!=="project";$("screenAsk").hidden=name!=="ask";$("screenClient").hidden=name!=="client";$("screenAsm").hidden=name!=="asm";$("screenLabels").hidden=name!=="labels";}
 
 function update(bodyToo){
@@ -7860,7 +8216,11 @@ document.addEventListener("click",function(ev){
   else if(name==="asmMode")asmMode();
   else if(name==="labels")openLabels();
   else if(name==="labelsBack")closeLabels();
-  else if(name==="tplSave"){closeMenu();banner(store.saveTemplate(P)?"Шаблон «"+P.name+"» збережено. Він у рядку «Мої шаблони», коли додаєте виріб.":"Шаблон не збережено: у браузері немає місця.");}
+  else if(name==="tplSave")tplSave();
+  else if(name==="find")findOpen("");
+  else if(name==="sxClose")findClose();
+  else if(name==="sxGo")findGo(+id);
+  else if(name==="sxQ"){findOpen(id);}
   else if(name==="addTpl"){var tp=store.template(a.getAttribute("data-v"));if(tp){banner("");addProduct(id,null,tp);}}
   else if(name==="tplDel"){store.removeTemplate(a.getAttribute("data-v"));renderProjects();}
   else if(name==="clientBack")closeClient();
