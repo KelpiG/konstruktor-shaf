@@ -2592,7 +2592,7 @@ function freeOwner(tree,path,axis){
 function freeSize(p,r,c,path,axis,value){
  var tree=p.carcasses[c]&&p.carcasses[c].tree,cc=r.carcasses[c];if(!tree||!cc||!cc.free)return {ok:false,msg:""};
  var own=freeOwner(tree,path,axis);
- if(own===null)return {ok:false,msg:(axis==="h"?"Висота":"Ширина")+" тут дорівнює всій шафі: міняйте її габарит."};
+ if(own===null)return {ok:false,whole:true,msg:(axis==="h"?"Висота":"Ширина")+" секції дорівнює всій шафі: міняйте розмір шафи."};
  var parent=freeNode(tree,freeUp(own)),i=freeKeys(own).pop(),box=cc.free.nodes[freeUp(own)];
  var n=parent.kids.length,most=Math.floor((axis==="h"?box.h:box.w)-(n-1)*(p.material.t+FREE_MIN));
  var v=Math.round(Number(value));
@@ -5304,14 +5304,21 @@ var KF_BASE={id:"kfBase",label:function(){return "Висота цоколя";},s
  get:function(){return R.base;},
  set:function(a,v){var ok=limit("base.h",v);setValue("base.h",ok);return {ok:true,msg:ok!==v?"Поставив "+ok+" мм: далі не можна.":""};}};
 /* вільний поділ: місце (ніша), штанга, полиця */
-var KF_FW={id:"kfFW",label:function(){return "Ширина місця";},
+var KF_FW={id:"kfFW",label:function(){return "Ширина секції";},
  get:function(a){return freeCell(a).w;},
  set:function(a,v){return kfFreeSize(a,"w",v);}};
-var KF_FH={id:"kfFH",label:function(){return "Висота місця";},
+var KF_FH={id:"kfFH",label:function(){return "Висота секції";},
  get:function(a){return freeCell(a).h;},
  set:function(a,v){return kfFreeSize(a,"h",v);}};
 function kfFreeSize(a,axis,v){
  var r=freeSize(P,R,a.c,a.path,axis,v);
+ if(r.whole){
+  /* секція на всю шафу: міняємо саму шафу (ширина: усі корпуси разом) */
+  var cell=freeCell(a),now=axis==="h"?cell.h:cell.w,want=Math.round(Number(v));
+  if(!(want===want)||want<=0)return {ok:false,msg:""};
+  var warn=setSizeBy(axis==="h"?"H":"W",(want-now)*(axis==="h"?1:R.carcasses.length));
+  return {ok:true,msg:warn||("Секція займає всю шафу, тому змінено розмір шафи: "+(axis==="h"?"висоту":"ширину")+".")};
+ }
  if(!r.ok)return {ok:false,msg:r.msg};
  return {ok:true,msg:r.s!==Math.round(v)?"Стільки не вміщається: поставлено "+r.s+" мм.":""};
 }
@@ -6211,7 +6218,7 @@ function freeCellMenu(at){
  var q=freeCell(at);if(!q)return;
  selUid=freeCellUid(at.c,q);selPos=null;
  var m=$("ctx");
- m.innerHTML='<div class="hd"><b>Місце '+Math.round(q.w)+' × '+Math.round(q.h)+' мм</b></div>'+freeCellHtml(at);
+ m.innerHTML='<div class="hd"><b>Секція '+Math.round(q.w)+' × '+Math.round(q.h)+' мм</b></div>'+freeCellHtml(at);
  m.hidden=false;m.className="dock";m.style.left="";m.style.top="";
 }
 function freeAction(v){
@@ -7087,6 +7094,9 @@ document.addEventListener("keydown",function(ev){
 });
 /* ---- Версія й «Що нового». Після кожного оновлення: новий номер і запис ПЕРШИМ у списку ---- */
 var CHANGES=[
+ ["2.34","17.12.2026",[
+  "У вільному поділі «місце» тепер називається «секція». Якщо секція займає всю шафу, число в «Ширина секції» чи «Висота секції» саме змінює розмір шафи (раніше було повідомлення без дії).",
+ ]],
  ["2.33","17.12.2026",[
   "Перегородку тепер легко додати: у меню «＋» кнопка «Перегородка» (торкніться місця в шафі), у меню дотику по порожньому місцю «Додати перегородку тут» і в кроці «Наповнення» «＋ Перегородка посередині секції». Обидві половини мають те саме наповнення; потім перегородку можна посунути пальцем чи вписати ширину. Не більше 8 секцій, кожна не вужча за 150 мм.",
   "Готові набори секції тепер підбираються під її розмір: у низьку чи вузьку секцію не пропонуються штанги, комод і високі набори. Якщо не підходить жоден, блоку наборів немає. Довге меню секції можна гортати: воно більше не закривається.",
